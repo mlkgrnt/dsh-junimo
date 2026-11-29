@@ -21,7 +21,7 @@ DeepSeek Harness 外掛，為《星露谷物語》提供 43 個操控工具，�
 
 第 3 項無法由 MCP 工具實作——mod 執行於遊戲行程內部，不能啟動自身行程，也不能將自身視窗置前。第 4 項由一條宿主路由加一份預先建置的用戶端 bundle 實作，見「[季歷面板](#季歷面板)」。
 
-`junimo-mcp.exe` 已隨包內建（`bin/`，v3.4.0，6 MB），安裝外掛後無需另行取得二進位檔。
+`junimo-mcp.exe` 已隨包內建（`bin/`，v3.4.1，6 MB），安裝外掛後無需另行取得二進位檔。
 
 ## 架構
 
@@ -50,7 +50,7 @@ DeepSeek Harness 外掛，為《星露谷物語》提供 43 個操控工具，�
 | 遊戲 | Stardew Valley 1.6.x |
 | SMAPI | 4.x（`junimo_game_launch` 依賴它啟動） |
 | POSIX shell | Git for Windows 或 WSL 的 bash，用於啟動遊戲。缺少時退回 `cmd`，可正常啟動，但會多出一個 SMAPI 主控台視窗 |
-| 執行器 mod | [JunimoBridge](https://github.com/mlkgrnt/junimo-bridge) **v0.3.3**，安裝至 `Mods/JunimoBridge/`（連接埠 7850）；也相容 [NagiBridge-Remix](https://github.com/pendel001/NagiBridge-Remix)（`Mods/NagiBridge/`，7842） |
+| 執行器 mod | [JunimoBridge](https://github.com/mlkgrnt/junimo-bridge) **v0.4.0**，安裝至 `Mods/JunimoBridge/`（連接埠 7850）；也相容 [NagiBridge-Remix](https://github.com/pendel001/NagiBridge-Remix)（`Mods/NagiBridge/`，7842） |
 
 SMAPI 與 mod 的安裝步驟見 [Junimo-MCP 的 AGENTS.md](https://github.com/mlkgrnt/Junimo-MCP/blob/main/AGENTS.md)。
 
@@ -176,7 +176,7 @@ profile 的 `cordis.patch.yml` 按 `id` 覆寫外掛行。patch 會整體替換 
 
 ```bash
 node scripts/sync-binary.mjs          # 取 Junimo-MCP 的最新 release
-node scripts/sync-binary.mjs v3.4.0   # 或鎖定指定 tag
+node scripts/sync-binary.mjs v3.4.1   # 或鎖定指定 tag
 ```
 
 腳本下載 exe 與官方 SHA-256，本機校驗通過後才覆寫 `bin/`，並同步更新 `bin/BUNDLED_VERSION`。完成後需 `git add bin/` 並提交。

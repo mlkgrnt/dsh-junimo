@@ -80,7 +80,7 @@ node test/verify-load-save.mjs --existing # 游戏已开，仅验证读档
 
 ```bash
 node scripts/sync-binary.mjs            # 取 Junimo-MCP 最新 release
-node scripts/sync-binary.mjs v3.4.0     # 或锁定指定 tag
+node scripts/sync-binary.mjs v3.4.1     # 或锁定指定 tag
 ```
 
 脚本下载 exe 与官方 SHA-256，本地校验通过才覆盖 `bin/`，并更新 `bin/BUNDLED_VERSION`。
@@ -93,7 +93,7 @@ node scripts/sync-binary.mjs v3.4.0     # 或锁定指定 tag
 - 仓库默认 **public**，无 tag 流程：改 `package.json` 版本 + 写 `CHANGELOG.md` →
   跑三套离线测试 → `git add` / `commit` / `push`。
 - 版本号与四语 README、CHANGELOG、内置 exe 版本是四个独立同步点，别只改一处。
-- 引用执行器版本时写实际版本（当前 JunimoBridge **0.3.3**、Junimo-MCP **3.4.0**）。
+- 引用执行器版本时写实际版本（当前 JunimoBridge **0.4.0**、Junimo-MCP **3.4.0**）。
 - 文档里「平台支持」要区分清楚：JunimoBridge 的虚拟输入是进程内 Harmony 补丁（可移植），
 ### 发布到 npm
 
@@ -101,7 +101,7 @@ node scripts/sync-binary.mjs v3.4.0     # 或锁定指定 tag
 Junimo-MCP 是 OCaml 单 exe（要用就得造一层二进制分发壳），JunimoBridge 是 SMAPI mod（该走 Nexus / Thunderstore），两者都不适合 npm。
 
 ```bash
-node scripts/sync-binary.mjs v3.4.0    # 1. 先同步内置 exe（版本要一起提）
+node scripts/sync-binary.mjs v3.4.1    # 1. 先同步内置 exe（版本要一起提）
 # 2. 改 package.json 版本 + CHANGELOG + 四语 README 里的版本号
 npm publish                            # 3. 发布（prepublishOnly 会守门）
 ```

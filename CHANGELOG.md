@@ -2,7 +2,15 @@
 
 体例参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)；版本号跟 `package.json` 走。
 
+## [0.4.6] - 2026-11-29
+
+### 变更
+- 内置 exe 同步到 **junimo-mcp v3.4.1**：`go_to` 新增 `paceMs` —— 传 >0 就走**原生行走**
+  （按住方向键、有走路动画、约 4–5 格/秒），默认 0 保持快走。录制 / 演示时用。
+- 要求执行器 **JunimoBridge ≥ 0.4.0**（`/walk_to?paceMs=` 在这个版本才支持；旧 mod 下会明确报不支持）。
+
 ## [0.4.5] - 2026-11-29
+
 
 ### 变更
 - 内置 exe 同步到 **junimo-mcp v3.4.0**：工具数 41 → **43**，新增 `replant`（收完自动补种同种作物）与

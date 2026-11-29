@@ -17,7 +17,7 @@ whenToUse: 用户想让 AI 玩星露谷、做农活、查看角色状态、送�
 1. `junimo_doctor` —— 一次看清 exe / 端口 / 存档 / SMAPI 哪一环没接上
 2. 没开局：`junimo_game_launch` → `junimo_load_save`
 3. `mcp__junimo__get_state` —— 确认角色状态与时间
-4. 干活：`look` → `water`/`harvest`/`till`/`plant`（用区域参数，别逐格）；收完想续种用 `replant`，推一天用 `daily_routine`
+4. 干活：`look` → `water`/`harvest`/`till`/`plant`（用区域参数，别逐格）；收完想续种用 `replant`，推一天用 `daily_routine`；要"看起来像人走路"（录制/演示）给 `go_to` 传 `paceMs:200`
    钓鱼：`fishing`（带 radius 找钓点）→ `fish`（全自动）；`fish` 回执分 `won` / `delivered` / `directCatch`，别拿进度当成果
 5. 收尾：`resume_time`（若冻结过）→ `mcp__junimo__sleep`（**唯一落盘方式**）
 

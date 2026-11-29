@@ -21,7 +21,7 @@ The plugin itself has four responsibilities:
 
 Item 3 cannot be done by MCP tools — the mod runs inside the game process, so it can neither start its own process nor raise its own window. Item 4 is implemented as one host route plus a prebuilt client bundle; see “[Season calendar panel](#season-calendar-panel)”.
 
-`junimo-mcp.exe` is bundled (`bin/`, v3.4.0, 6 MB). Installing the plugin is enough; no separate binary download.
+`junimo-mcp.exe` is bundled (`bin/`, v3.4.1, 6 MB). Installing the plugin is enough; no separate binary download.
 
 ## Architecture
 
@@ -50,7 +50,7 @@ model ──mcp__junimo__*──▶ dsh-mcp-client ──stdio──▶ junimo-m
 | Game | Stardew Valley 1.6.x |
 | SMAPI | 4.x (`junimo_game_launch` uses it to start the game) |
 | POSIX shell | bash from Git for Windows or WSL, used to launch the game. If absent it falls back to `cmd`: the game still starts, but an extra SMAPI console window appears |
-| Executor mod | [JunimoBridge](https://github.com/mlkgrnt/junimo-bridge) **v0.3.3**, installed into `Mods/JunimoBridge/` (port 7850); [NagiBridge-Remix](https://github.com/pendel001/NagiBridge-Remix) also works (`Mods/NagiBridge/`, 7842) |
+| Executor mod | [JunimoBridge](https://github.com/mlkgrnt/junimo-bridge) **v0.4.0**, installed into `Mods/JunimoBridge/` (port 7850); [NagiBridge-Remix](https://github.com/pendel001/NagiBridge-Remix) also works (`Mods/NagiBridge/`, 7842) |
 
 SMAPI and mod installation steps are in [Junimo-MCP's AGENTS.md](https://github.com/mlkgrnt/Junimo-MCP/blob/main/AGENTS.md).
 
@@ -176,7 +176,7 @@ The client bundle is declared by the `dsh.client` field in `package.json` (`plat
 
 ```bash
 node scripts/sync-binary.mjs          # take the latest Junimo-MCP release
-node scripts/sync-binary.mjs v3.4.0   # or pin a specific tag
+node scripts/sync-binary.mjs v3.4.1   # or pin a specific tag
 ```
 
 The script downloads the executable and the official SHA-256, verifies them locally, and only then overwrites `bin/`, updating `bin/BUNDLED_VERSION` at the same time. Afterwards you need `git add bin/` and a commit.
