@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · [繁體中文](README.zh-Hant.md) · [English](README.en-US.md) · **Español**
 
-Un plugin de DeepSeek Harness que aporta 41 herramientas de control a *Stardew Valley*, además de las comprobaciones de despliegue y la gestión del ciclo de vida del juego que la capa MCP no puede alcanzar.
+Un plugin de DeepSeek Harness que aporta 43 herramientas de control a *Stardew Valley*, además de las comprobaciones de despliegue y la gestión del ciclo de vida del juego que la capa MCP no puede alcanzar.
 
 > Las convenciones de desarrollo y mantenimiento para agentes de IA están en [AGENTS.md](AGENTS.md).
 
@@ -10,7 +10,7 @@ Un plugin de DeepSeek Harness que aporta 41 herramientas de control a *Stardew V
 
 Este repositorio es un **bundle de dsh**. Actúa en la capa de profile de [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness).
 
-La lógica del juego no se implementa aquí. Las 41 herramientas provienen de `junimo-mcp.exe` (OCaml, archivo único) distribuido por [Junimo-MCP](https://github.com/mlkgrnt/Junimo-MCP), conectado mediante el protocolo MCP sobre stdio por el `@deepseek-ai/dsh-mcp-client` oficial y expuesto al modelo como `mcp__junimo__<herramienta>`. **Este repositorio no modifica ni una línea de Junimo-MCP.**
+La lógica del juego no se implementa aquí. Las 43 herramientas provienen de `junimo-mcp.exe` (OCaml, archivo único) distribuido por [Junimo-MCP](https://github.com/mlkgrnt/Junimo-MCP), conectado mediante el protocolo MCP sobre stdio por el `@deepseek-ai/dsh-mcp-client` oficial y expuesto al modelo como `mcp__junimo__<herramienta>`. **Este repositorio no modifica ni una línea de Junimo-MCP.**
 
 El plugin asume cuatro responsabilidades:
 
@@ -21,7 +21,7 @@ El plugin asume cuatro responsabilidades:
 
 El punto 3 no puede hacerlo ninguna herramienta MCP: el mod se ejecuta dentro del proceso del juego, así que no puede iniciar su propio proceso ni traer su propia ventana al frente. El punto 4 se implementa con una ruta en el host más un bundle de cliente ya compilado; ver «[Panel del calendario de estación](#panel-del-calendario-de-estación)».
 
-`junimo-mcp.exe` va incluido (`bin/`, v3.3.1, 6 MB). Basta con instalar el plugin; no hay que descargar ningún binario aparte.
+`junimo-mcp.exe` va incluido (`bin/`, v3.4.0, 6 MB). Basta con instalar el plugin; no hay que descargar ningún binario aparte.
 
 ## Arquitectura
 
@@ -34,7 +34,7 @@ modelo ──mcp__junimo__*──▶ dsh-mcp-client ──stdio──▶ junimo-
 
 | Componente | Lo aporta | Notas |
 |---|---|---|
-| 41 herramientas de juego | `@deepseek-ai/dsh-mcp-client` + ejecutable incluido | Percepción, movimiento, interacción, menús, tareas agrícolas, cofres, social, festivales, sustento |
+| 43 herramientas de juego | `@deepseek-ai/dsh-mcp-client` + ejecutable incluido | Percepción, movimiento, interacción, menús, tareas agrícolas, cofres, social, festivales, sustento |
 | 4 herramientas nativas | Este plugin | `junimo_doctor` / `junimo_focus` / `junimo_game_launch` / `junimo_load_save` |
 | Disciplina de prompt | Este plugin | Sección del prompt del sistema `junimo:rules`, unos 1000 caracteres |
 | Skill incluida | `@deepseek-ai/dsh-skill-filesystem` | `skills/junimo/`, se carga bajo demanda, sin coste de contexto permanente |
@@ -50,7 +50,7 @@ modelo ──mcp__junimo__*──▶ dsh-mcp-client ──stdio──▶ junimo-
 | Juego | Stardew Valley 1.6.x |
 | SMAPI | 4.x (`junimo_game_launch` lo usa para iniciar el juego) |
 | Shell POSIX | bash de Git for Windows o WSL, usado para lanzar el juego. Si falta, se recurre a `cmd`: el juego arranca igual, pero aparece una ventana de consola de SMAPI adicional |
-| Mod ejecutor | [JunimoBridge](https://github.com/mlkgrnt/junimo-bridge) **v0.3.2**, instalado en `Mods/JunimoBridge/` (puerto 7850); [NagiBridge-Remix](https://github.com/pendel001/NagiBridge-Remix) también sirve (`Mods/NagiBridge/`, 7842) |
+| Mod ejecutor | [JunimoBridge](https://github.com/mlkgrnt/junimo-bridge) **v0.3.3**, instalado en `Mods/JunimoBridge/` (puerto 7850); [NagiBridge-Remix](https://github.com/pendel001/NagiBridge-Remix) también sirve (`Mods/NagiBridge/`, 7842) |
 
 Los pasos de instalación de SMAPI y del mod están en el [AGENTS.md de Junimo-MCP](https://github.com/mlkgrnt/Junimo-MCP/blob/main/AGENTS.md).
 
@@ -122,7 +122,7 @@ Lo difícil de `junimo_load_save` es el momento, no las coordenadas. `TitleMenu.
 
 ### Herramientas puenteadas
 
-La lista completa de las 41 herramientas `mcp__junimo__*`, con argumentos y advertencias, está en [`reference/game-semantics.md`](./reference/game-semantics.md).
+La lista completa de las 43 herramientas `mcp__junimo__*`, con argumentos y advertencias, está en [`reference/game-semantics.md`](./reference/game-semantics.md).
 
 Entre ellas, `choose` de `story` es de dos fases dentro de `junimo-mcp.exe`: la ruta por defecto registra primero la respuesta en el juego y, si la pantalla no avanza, envía automáticamente un clic real de seguimiento. Verificado en partida real (evento de adopción de mascota): tras elegir, el evento avanzó a la escena siguiente. Quien llama no necesita, y no debe, enviar un segundo clic.
 
@@ -166,7 +166,7 @@ El panel es una superficie de observación, así que un error nunca debe devolve
 
 ### Solo se registra en el profile web
 
-La ruta del panel se registra **bajo demanda** dentro de `ctx.inject(['webServer'])`, no en el `inject` de nivel superior del plugin. Los profiles headless y tui no tienen el servicio `webServer`; declarar la dependencia arriba impediría que el plugin entero —incluido el puente de 41 herramientas y la sección de prompt— se activara. Con la inyección bajo demanda, la ausencia del servicio solo desactiva esta ruta.
+La ruta del panel se registra **bajo demanda** dentro de `ctx.inject(['webServer'])`, no en el `inject` de nivel superior del plugin. Los profiles headless y tui no tienen el servicio `webServer`; declarar la dependencia arriba impediría que el plugin entero —incluido el puente de 43 herramientas y la sección de prompt— se activara. Con la inyección bajo demanda, la ausencia del servicio solo desactiva esta ruta.
 
 El bundle de cliente se declara con el campo `dsh.client` de `package.json` (`platform: web`) y depende de `dsh-client-ui-renderer` / `dsh-client-ui-tool` / `dsh-client-ui-sidebar-right`; `client/index.js` es un artefacto ya compilado, así que no se construye nada al instalar.
 
@@ -176,7 +176,7 @@ El bundle de cliente se declara con el campo `dsh.client` de `package.json` (`pl
 
 ```bash
 node scripts/sync-binary.mjs          # toma la última release de Junimo-MCP
-node scripts/sync-binary.mjs v3.3.1   # o fija un tag concreto
+node scripts/sync-binary.mjs v3.4.0   # o fija un tag concreto
 ```
 
 El script descarga el ejecutable y el SHA-256 oficial, los verifica localmente y solo entonces sobrescribe `bin/`, actualizando a la vez `bin/BUNDLED_VERSION`. Después hay que hacer `git add bin/` y commit.
@@ -236,7 +236,7 @@ El plugin hoy **solo funciona en Windows**, pero las razones se reparten en tres
 | Este plugin (lanzamiento de procesos, foco de ventana, sondeo de rutas) | **Solo Windows** | El foco usa user32, el lanzamiento pasa por PowerShell y bash, y las bibliotecas de Steam se buscan por letra de unidad |
 | Mod ejecutor | **Parcialmente solo Windows** | **JunimoBridge** inyecta la entrada dentro del proceso mediante un parche a `InputState.UpdateStates` (portable); Win32 solo se usa en `/focus` y para detectar el primer plano. **NagiBridge-Remix** es quien usa `keybd_event` / `mouse_event` en `/press_key` y `/click_tile`; su `/click` usa llamadas en proceso con menú abierto o `no_mouse` |
 
-El plugin incluye solo el `junimo-mcp.exe` de Windows. Quien use macOS o Linux puede bajar el artefacto correspondiente de [Junimo-MCP Releases](https://github.com/mlkgrnt/Junimo-MCP/releases/latest) (`junimo-mcp-macos-arm64` / `junimo-mcp-linux-x86_64`) y apuntar `JUNIMO_MCP_BIN` hacia él: eso cubre la mayoría de las 41 herramientas. En sistemas que no son Windows, `junimo_doctor` muestra la URL de descarga de esa plataforma en lugar de un vago «no se encuentra el ejecutable».
+El plugin incluye solo el `junimo-mcp.exe` de Windows. Quien use macOS o Linux puede bajar el artefacto correspondiente de [Junimo-MCP Releases](https://github.com/mlkgrnt/Junimo-MCP/releases/latest) (`junimo-mcp-macos-arm64` / `junimo-mcp-linux-x86_64`) y apuntar `JUNIMO_MCP_BIN` hacia él: eso cubre la mayoría de las 43 herramientas. En sistemas que no son Windows, `junimo_doctor` muestra la URL de descarga de esa plataforma en lugar de un vago «no se encuentra el ejecutable».
 
 Las herramientas **propias del plugin** `junimo_focus` / `junimo_game_launch` / `junimo_load_save` siguen siendo solo para Windows: son la razón de existir del plugin, y usarlas en otra plataforma implica añadir tú mismo la capa correspondiente (foco con `osascript` / `xdotool`, sondeo de rutas con el directorio de Steam de cada sistema). Ahí está el límite del port.
 

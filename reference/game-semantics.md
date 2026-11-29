@@ -1,7 +1,7 @@
 # 星露谷操作参考（dsh-junimo）
 
 > 这份文件是给模型按需读的长文档；常驻提示词里只有压缩过的纪律。
-> 工具本体来自 [Junimo-MCP](https://github.com/mlkgrnt/Junimo-MCP)（OCaml 单 exe，41 个意图工具），
+> 工具本体来自 [Junimo-MCP](https://github.com/mlkgrnt/Junimo-MCP)（OCaml 单 exe，43 个意图工具），
 > 本插件只负责把它接进 DeepSeek Harness。
 
 ## 数据流
@@ -17,7 +17,7 @@
 1. **exe 在吗** → `junimo_doctor`
 2. **游戏在跑吗** → `junimo_doctor` 会看 7850 端口；没起就 `junimo_game_launch`
 3. **进档了吗** → `junimo_doctor` 报 `worldReady=false` 就 `junimo_load_save`
-4. **工具齐吗** → 应有 41 个 `mcp__junimo__*`；少了说明 exe 是旧版或没挂上
+4. **工具齐吗** → 应有 43 个 `mcp__junimo__*`；少了说明 exe 是旧版或没挂上
 
 ## 十条铁律
 
@@ -27,12 +27,13 @@
 4. **长时间挂机先 `pause_time`**。现实约 12 分钟游戏内就走到凌晨 2:00，角色晕倒并扣钱。收尾 `resume_time`。
 5. **移动失败别硬刚**。`go_to` 报寻路失败 = 真到不了（服务器拒绝穿墙回退）；报「已到达目标附近」= 目标格站不住、停在相邻格，**视为到达**。
 6. **菜单/剧情基本不用操心**。无选项对话会自动按 confirm 推进（NPC 招呼 / 送礼答谢 / 提示框）；**剧情永不自动按掉**——要看就用 `story`，不想看才 `press_key skip`（不可回放）。带选项的问题框 / 商店 / 箱子会挡下来，报错里直接给原文和序号选项。
+- **睡觉必须在农舍**：`sleep` 会自动先回农舍。在野外强制睡，游戏会把日期推到第二天却**跳过存盘**（mtime 不动）—— 判断落盘只信存档文件时间。
 7. **背包容量**。`harvest` 或大量取物前先 `get_inventory`；背包满时收获物会掉地上。
 8. **体力管理**。批量农活在体力 <15% 时主动中止；低了就 `eat` 或回家 `sleep`。
 9. **「没有需要浇水的作物」不是错误**。雨天、洒水器覆盖、刚浇过都会这样回答，如实接受。
 10. **节日查询用 `festival`**（今天/明天/下一个）；参加节日要走游戏原生入口，别 `warp` 到节日场地（不触发场景）。
 
-## 工具速查（41 个）
+## 工具速查（43 个）
 
 | 我想… | 工具 | 关键说明 |
 |---|---|---|
@@ -44,6 +45,8 @@
 | 换地图 | `warp` | 落点由游戏决定（安全落点） |
 | 转向 | `face` | 0上/1右/2下/3左 |
 | 锄地 / 播种 / 浇水 / 收割（批量） | `till` / `plant` / `water` / `harvest` | 支持区域与自动扫描，**别一格一格调** |
+| 收完自动补种同种作物 | `replant` | 收割后把**刚收空的格子**种回同种种子（靠 mod 的 `seedId`）；**再生作物只收不拔** |
+| 一键日常 | `daily_routine` | 收 / 补种 / 浇水 / 摸宠物 / 出货 / 睡；`steps` 可选子集；出货只卖作物/农产/鱼 |
 | 找东西在哪个箱子 | `chest_scan` | 全图箱子 + 内容 + 格号 |
 | 从箱子取物 | `chest_take` | 按 `name` 或 `slot`；`count` 缺省=全部 |
 | 跨箱凑一份清单 | `chest_take_list` | items 写 `"物品名 xN"`；只取 4 格内的箱子，够不着的会列坐标 |
@@ -150,7 +153,7 @@
 | `POST /key {key,count}` | `confirm`/`skip`/`escape`/`menu`/`cancel`/`up`/`down`/`left`/`right`/`w`…（见 A.4） | `press_key` |
 | `POST /tool_area {operation,x1,y1,x2,y2}` | 矩形批量锄/浇 | `till` / `water` |
 
-### A.3.1 钓鱼 / 小游戏（JunimoBridge 0.3.2 + MCP 3.3.1）
+### A.3.1 钓鱼 / 小游戏（JunimoBridge 0.3.3 + MCP 3.4.0）
 
 4 个工具：`fishing`（状态 + `radius` 找钓点）、`cast`（蓄力抛竿）、
 `fish`（全自动一条）、`minigame`（`read`/`key`/`quit`）。

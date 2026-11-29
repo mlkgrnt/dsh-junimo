@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **繁體中文** · [English](README.en-US.md) · [Español](README.es-ES.md)
 
-DeepSeek Harness 外掛，為《星露谷物語》提供 41 個操控工具，並補足 MCP 層無法涵蓋的部署自檢與遊戲生命週期管理。
+DeepSeek Harness 外掛，為《星露谷物語》提供 43 個操控工具，並補足 MCP 層無法涵蓋的部署自檢與遊戲生命週期管理。
 
 > 開發與維護約定（給 AI Agent）見 [AGENTS.md](AGENTS.md)。
 
@@ -10,7 +10,7 @@ DeepSeek Harness 外掛，為《星露谷物語》提供 41 個操控工具，�
 
 本儲存庫是一個 **dsh 組合包（bundle）**，作用於 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的 profile 層。
 
-遊戲邏輯不在此實作。全部 41 個工具由 [Junimo-MCP](https://github.com/mlkgrnt/Junimo-MCP) 的 `junimo-mcp.exe`（OCaml，單一檔案）提供，經官方 `@deepseek-ai/dsh-mcp-client` 以 stdio MCP 協定橋接，模型側呈現為 `mcp__junimo__<工具名>`。**本儲存庫不修改 Junimo-MCP 的任何程式碼。**
+遊戲邏輯不在此實作。全部 43 個工具由 [Junimo-MCP](https://github.com/mlkgrnt/Junimo-MCP) 的 `junimo-mcp.exe`（OCaml，單一檔案）提供，經官方 `@deepseek-ai/dsh-mcp-client` 以 stdio MCP 協定橋接，模型側呈現為 `mcp__junimo__<工具名>`。**本儲存庫不修改 Junimo-MCP 的任何程式碼。**
 
 外掛自身承擔四項職責：
 
@@ -21,7 +21,7 @@ DeepSeek Harness 外掛，為《星露谷物語》提供 41 個操控工具，�
 
 第 3 項無法由 MCP 工具實作——mod 執行於遊戲行程內部，不能啟動自身行程，也不能將自身視窗置前。第 4 項由一條宿主路由加一份預先建置的用戶端 bundle 實作，見「[季歷面板](#季歷面板)」。
 
-`junimo-mcp.exe` 已隨包內建（`bin/`，v3.3.1，6 MB），安裝外掛後無需另行取得二進位檔。
+`junimo-mcp.exe` 已隨包內建（`bin/`，v3.4.0，6 MB），安裝外掛後無需另行取得二進位檔。
 
 ## 架構
 
@@ -34,7 +34,7 @@ DeepSeek Harness 外掛，為《星露谷物語》提供 41 個操控工具，�
 
 | 組成 | 提供方 | 說明 |
 |---|---|---|
-| 41 個遊戲工具 | `@deepseek-ai/dsh-mcp-client` + 內建 exe | 感知、移動、互動、介面、農活、箱子、社交、節慶、生計 |
+| 43 個遊戲工具 | `@deepseek-ai/dsh-mcp-client` + 內建 exe | 感知、移動、互動、介面、農活、箱子、社交、節慶、生計 |
 | 4 個原生工具 | 本外掛 | `junimo_doctor` / `junimo_focus` / `junimo_game_launch` / `junimo_load_save` |
 | 提示詞紀律 | 本外掛 | 系統提示詞段落 `junimo:rules`，約 1000 字元 |
 | 隨包 skill | `@deepseek-ai/dsh-skill-filesystem` | `skills/junimo/`，按需載入，不佔常駐上下文 |
@@ -50,7 +50,7 @@ DeepSeek Harness 外掛，為《星露谷物語》提供 41 個操控工具，�
 | 遊戲 | Stardew Valley 1.6.x |
 | SMAPI | 4.x（`junimo_game_launch` 依賴它啟動） |
 | POSIX shell | Git for Windows 或 WSL 的 bash，用於啟動遊戲。缺少時退回 `cmd`，可正常啟動，但會多出一個 SMAPI 主控台視窗 |
-| 執行器 mod | [JunimoBridge](https://github.com/mlkgrnt/junimo-bridge) **v0.3.2**，安裝至 `Mods/JunimoBridge/`（連接埠 7850）；也相容 [NagiBridge-Remix](https://github.com/pendel001/NagiBridge-Remix)（`Mods/NagiBridge/`，7842） |
+| 執行器 mod | [JunimoBridge](https://github.com/mlkgrnt/junimo-bridge) **v0.3.3**，安裝至 `Mods/JunimoBridge/`（連接埠 7850）；也相容 [NagiBridge-Remix](https://github.com/pendel001/NagiBridge-Remix)（`Mods/NagiBridge/`，7842） |
 
 SMAPI 與 mod 的安裝步驟見 [Junimo-MCP 的 AGENTS.md](https://github.com/mlkgrnt/Junimo-MCP/blob/main/AGENTS.md)。
 
@@ -122,7 +122,7 @@ profile 的 `cordis.patch.yml` 按 `id` 覆寫外掛行。patch 會整體替換 
 
 ### 橋接工具
 
-41 個 `mcp__junimo__*` 工具的完整清單、參數與注意事項見 [`reference/game-semantics.md`](./reference/game-semantics.md)。
+43 個 `mcp__junimo__*` 工具的完整清單、參數與注意事項見 [`reference/game-semantics.md`](./reference/game-semantics.md)。
 
 其中 `story` 的 `choose` 在 `junimo-mcp.exe` 內部採用兩段式：預設路徑先向遊戲登記答案，若介面未推進則自動補發一次真實點擊。實機驗證（寵物領養事件）選完即推進到下一幕。呼叫方不需要、也不應再補第二發點擊。
 
@@ -166,7 +166,7 @@ profile 的 `cordis.patch.yml` 按 `id` 覆寫外掛行。patch 會整體替換 
 
 ### 只為 web profile 註冊
 
-面板路由掛在 `ctx.inject(['webServer'])` 裡**按需註冊**，不放入外掛的頂層 `inject`。headless / tui profile 沒有 `webServer` 服務，若在頂層宣告這個依賴，整個外掛——包括 41 個工具的裝配與提示詞段落——會一起無法啟動；按需注入時缺服務只是這一條不生效。
+面板路由掛在 `ctx.inject(['webServer'])` 裡**按需註冊**，不放入外掛的頂層 `inject`。headless / tui profile 沒有 `webServer` 服務，若在頂層宣告這個依賴，整個外掛——包括 43 個工具的裝配與提示詞段落——會一起無法啟動；按需注入時缺服務只是這一條不生效。
 
 用戶端 bundle 由 `package.json` 的 `dsh.client` 欄位宣告（`platform: web`），依賴 `dsh-client-ui-renderer` / `dsh-client-ui-tool` / `dsh-client-ui-sidebar-right`；`client/index.js` 是預先建置的產物，安裝後無需再建置。
 
@@ -176,7 +176,7 @@ profile 的 `cordis.patch.yml` 按 `id` 覆寫外掛行。patch 會整體替換 
 
 ```bash
 node scripts/sync-binary.mjs          # 取 Junimo-MCP 的最新 release
-node scripts/sync-binary.mjs v3.3.1   # 或鎖定指定 tag
+node scripts/sync-binary.mjs v3.4.0   # 或鎖定指定 tag
 ```
 
 腳本下載 exe 與官方 SHA-256，本機校驗通過後才覆寫 `bin/`，並同步更新 `bin/BUNDLED_VERSION`。完成後需 `git add bin/` 並提交。
@@ -236,7 +236,7 @@ dsh --profile <name> --no-open                          # 啟動；出現 "entri
 | 本外掛（行程啟動、視窗聚焦、路徑偵測） | **僅 Windows** | 聚焦用 user32，啟動走 PowerShell 與 bash，Steam 庫按磁碟代號偵測 |
 | 執行器 mod | **部分僅 Windows** | **JunimoBridge** 的虛擬輸入走行程內 `InputState.UpdateStates` 補丁（本身可移植），Win32 只用於 `/focus` 置前與前台判據；**NagiBridge-Remix** 的 `/press_key` / `/click_tile` 才走 `keybd_event` / `mouse_event`，`/click` 在有選單或帶 `no_mouse` 時走行程內呼叫 |
 
-本外掛隨包只帶 Windows 的 `junimo-mcp.exe`。macOS / Linux 使用者可以從 [Junimo-MCP Releases](https://github.com/mlkgrnt/Junimo-MCP/releases/latest) 取對應產物（`junimo-mcp-macos-arm64` / `junimo-mcp-linux-x86_64`），用 `JUNIMO_MCP_BIN` 指過來即可使用 41 個工具中的大部分；`junimo_doctor` 在非 Windows 上會直接給出該平台對應的下載位址，而不是籠統地報「找不到 exe」。
+本外掛隨包只帶 Windows 的 `junimo-mcp.exe`。macOS / Linux 使用者可以從 [Junimo-MCP Releases](https://github.com/mlkgrnt/Junimo-MCP/releases/latest) 取對應產物（`junimo-mcp-macos-arm64` / `junimo-mcp-linux-x86_64`），用 `JUNIMO_MCP_BIN` 指過來即可使用 43 個工具中的大部分；`junimo_doctor` 在非 Windows 上會直接給出該平台對應的下載位址，而不是籠統地報「找不到 exe」。
 
 但**外掛本身**的 `junimo_focus` / `junimo_game_launch` / `junimo_load_save` 仍然只有 Windows 實作——這三個是外掛存在的理由，想用它們需要自己補一份平台適配（聚焦換 `osascript` / `xdotool`，路徑偵測換各平台的 Steam 目錄）。移植的邊界就到這裡。
 

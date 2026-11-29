@@ -1,7 +1,7 @@
 /**
  * dsh-junimo 插件入口。
  *
- * 它本身不实现任何游戏逻辑——41 个工具全部来自 junimo-mcp.exe，由
+ * 它本身不实现任何游戏逻辑——43 个工具全部来自 junimo-mcp.exe，由
  * `@deepseek-ai/dsh-mcp-client` 桥接成 `mcp__junimo__*`。本插件负责三件
  * mcp-client 管不到的事：
  *
@@ -53,7 +53,7 @@ ${bridge} 数据流：工具 → junimo-mcp.exe → HTTP(${apiUrl}) → JunimoBr
 8. **批量农活用 \`till\`/\`plant\`/\`water\`/\`harvest\` 的区域参数**，不要一格一格调；动手前 \`get_inventory\` 确认背包有空位。
 9. 多数工具的返回末尾都带 \`── [..]\` 状态速报，日常查询可以省掉一次 \`get_state\`。
 
-完整语义（41 个工具速查表、部署步骤、踩过的坑）在 \`${referenceDir}\\game-semantics.md\`，需要时直接读。`
+完整语义（43 个工具速查表、部署步骤、踩过的坑）在 \`${referenceDir}\\game-semantics.md\`，需要时直接读。`
 }
 
 export function apply(ctx) {
@@ -64,7 +64,7 @@ export function apply(ctx) {
   ctx.provide('junimoPaths', paths)
 
   // 季历面板的数据入口。**不放进顶层 inject**：headless / tui profile 没有
-  // webServer，那样整个插件（含 41 个工具的提示词）都会激活不了。按需注入时
+  // webServer，那样整个插件（含 43 个工具的提示词）都会激活不了。按需注入时
   // 缺服务只是这一条不起作用。
   ctx.inject(['webServer'], scoped => {
     scoped.effect(

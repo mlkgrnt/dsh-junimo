@@ -2,7 +2,20 @@
 
 体例参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)；版本号跟 `package.json` 走。
 
+## [0.4.5] - 2026-11-29
+
+### 变更
+- 内置 exe 同步到 **junimo-mcp v3.4.0**：工具数 41 → **43**，新增 `replant`（收完自动补种同种作物）与
+  `daily_routine`（一键日常：收 / 补种 / 浇水 / 摸宠物 / 出货 / 睡）。
+- 要求执行器 **JunimoBridge ≥ 0.3.3**（`surroundings` 新增作物 `seedId` 字段，`replant` 依赖它）。
+  旧 mod 下 `replant` 会如实报「没拿到 seedId，只收不补」，不会假装成功。
+
+### 修复（来自 junimo-mcp 3.4.0）
+- `sleep` 先回农舍再睡：在野外强制睡，游戏会推进日期却**跳过存盘**（这就是之前"翻日了但没落盘"的真正原因）。
+- `ship` 回执按 mod 的新形状解析（`sold` 是名字字符串数组），不再出现"明明卖了却报没卖"。
+
 ## [0.4.4] - 2026-11-22
+
 
 ### 新增
 - `junimo_doctor` 末尾多一行**版本脚注**：比对 npm 上的 latest 与已装版本，落后就提示更新命令，

@@ -10,7 +10,7 @@ A DeepSeek Harness plugin that gives *Stardew Valley* 41 control tools, plus the
 
 This repository is a **dsh bundle**. It operates at the profile layer of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness).
 
-Game logic is not implemented here. All 41 tools come from `junimo-mcp.exe` (OCaml, single file) shipped by [Junimo-MCP](https://github.com/mlkgrnt/Junimo-MCP), bridged over the stdio MCP protocol by the official `@deepseek-ai/dsh-mcp-client` and surfaced to the model as `mcp__junimo__<tool>`. **This repository does not modify a single line of Junimo-MCP.**
+Game logic is not implemented here. All 43 tools come from `junimo-mcp.exe` (OCaml, single file) shipped by [Junimo-MCP](https://github.com/mlkgrnt/Junimo-MCP), bridged over the stdio MCP protocol by the official `@deepseek-ai/dsh-mcp-client` and surfaced to the model as `mcp__junimo__<tool>`. **This repository does not modify a single line of Junimo-MCP.**
 
 The plugin itself has four responsibilities:
 
@@ -21,7 +21,7 @@ The plugin itself has four responsibilities:
 
 Item 3 cannot be done by MCP tools — the mod runs inside the game process, so it can neither start its own process nor raise its own window. Item 4 is implemented as one host route plus a prebuilt client bundle; see “[Season calendar panel](#season-calendar-panel)”.
 
-`junimo-mcp.exe` is bundled (`bin/`, v3.3.1, 6 MB). Installing the plugin is enough; no separate binary download.
+`junimo-mcp.exe` is bundled (`bin/`, v3.4.0, 6 MB). Installing the plugin is enough; no separate binary download.
 
 ## Architecture
 
@@ -50,7 +50,7 @@ model ──mcp__junimo__*──▶ dsh-mcp-client ──stdio──▶ junimo-m
 | Game | Stardew Valley 1.6.x |
 | SMAPI | 4.x (`junimo_game_launch` uses it to start the game) |
 | POSIX shell | bash from Git for Windows or WSL, used to launch the game. If absent it falls back to `cmd`: the game still starts, but an extra SMAPI console window appears |
-| Executor mod | [JunimoBridge](https://github.com/mlkgrnt/junimo-bridge) **v0.3.2**, installed into `Mods/JunimoBridge/` (port 7850); [NagiBridge-Remix](https://github.com/pendel001/NagiBridge-Remix) also works (`Mods/NagiBridge/`, 7842) |
+| Executor mod | [JunimoBridge](https://github.com/mlkgrnt/junimo-bridge) **v0.3.3**, installed into `Mods/JunimoBridge/` (port 7850); [NagiBridge-Remix](https://github.com/pendel001/NagiBridge-Remix) also works (`Mods/NagiBridge/`, 7842) |
 
 SMAPI and mod installation steps are in [Junimo-MCP's AGENTS.md](https://github.com/mlkgrnt/Junimo-MCP/blob/main/AGENTS.md).
 
@@ -176,7 +176,7 @@ The client bundle is declared by the `dsh.client` field in `package.json` (`plat
 
 ```bash
 node scripts/sync-binary.mjs          # take the latest Junimo-MCP release
-node scripts/sync-binary.mjs v3.3.1   # or pin a specific tag
+node scripts/sync-binary.mjs v3.4.0   # or pin a specific tag
 ```
 
 The script downloads the executable and the official SHA-256, verifies them locally, and only then overwrites `bin/`, updating `bin/BUNDLED_VERSION` at the same time. Afterwards you need `git add bin/` and a commit.
@@ -236,7 +236,7 @@ The plugin currently **runs on Windows only**, but the reasons are spread across
 | This plugin (process launch, window focus, path probing) | **Windows only** | Focus uses user32, launching goes through PowerShell and bash, Steam libraries are probed by drive letter |
 | Executor mod | **Partly Windows only** | **JunimoBridge** injects input in-process via an `InputState.UpdateStates` patch (portable); Win32 is used only for `/focus` and foreground checks. **NagiBridge-Remix** is the one whose `/press_key` / `/click_tile` use `keybd_event` / `mouse_event`; its `/click` uses in-process calls when a menu is open or `no_mouse` is set |
 
-The plugin bundles only the Windows `junimo-mcp.exe`. macOS and Linux users can fetch the matching artifact from [Junimo-MCP Releases](https://github.com/mlkgrnt/Junimo-MCP/releases/latest) (`junimo-mcp-macos-arm64` / `junimo-mcp-linux-x86_64`) and point `JUNIMO_MCP_BIN` at it, which is enough for most of the 41 tools. On non-Windows platforms `junimo_doctor` prints the download URL for that platform rather than a vague "executable not found".
+The plugin bundles only the Windows `junimo-mcp.exe`. macOS and Linux users can fetch the matching artifact from [Junimo-MCP Releases](https://github.com/mlkgrnt/Junimo-MCP/releases/latest) (`junimo-mcp-macos-arm64` / `junimo-mcp-linux-x86_64`) and point `JUNIMO_MCP_BIN` at it, which is enough for most of the 43 tools. On non-Windows platforms `junimo_doctor` prints the download URL for that platform rather than a vague "executable not found".
 
 The **plugin's own** `junimo_focus` / `junimo_game_launch` / `junimo_load_save` remain Windows-only — those three are the reason the plugin exists, and using them elsewhere means adding a platform layer yourself (focus via `osascript` / `xdotool`, path probing via each platform's Steam directory). That is where the porting boundary lies.
 
