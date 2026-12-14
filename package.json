@@ -1,7 +1,7 @@
 {
   "name": "dsh-junimo",
-  "version": "0.4.6",
-  "description": "DeepSeek Harness 插件：为《星露谷物语》提供 41 个操控工具，并补充部署自检与游戏生命周期管理",
+  "version": "0.4.7",
+  "description": "DeepSeek Harness 插件：为《星露谷物语》提供 43 个操控工具，并补充部署自检、游戏生命周期管理与季历面板",
   "type": "module",
   "main": "src/index.js",
   "exports": {
@@ -43,15 +43,13 @@
     "url": "https://github.com/mlkgrnt/dsh-junimo/issues"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "dsh": "^0.3.0-rc.2"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org"
   },
   "dsh": {
-    "engines": {
-      "dsh": ">=0.2.1-rc.2"
-    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },

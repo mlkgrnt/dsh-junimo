@@ -66,6 +66,8 @@ dsh plugin --profile web add link:/path/to/dsh-junimo
 dsh plugin --profile web add dsh-junimo
 ```
 
+> Requires **DSH ≥ 0.3.0-rc.2** (declared as `engines.dsh`; use 0.4.6 or earlier on older DSH releases).
+
 > You can also install from GitHub (tracks `main`): `dsh plugin --profile web add github:mlkgrnt/dsh-junimo`. Installing from npm gives you **immutable versions** — `pnpm install` can never roll you back to an old commit.
 `dsh plugin add` initialises the profile and appends this package to `dsh.profile.bundles`. It takes effect after restarting dsh.
 

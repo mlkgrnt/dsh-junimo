@@ -2,7 +2,24 @@
 
 体例参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)；版本号跟 `package.json` 走。
 
+## [0.4.7] - 2026-12-14
+
+### 修复
+- **`engines.dsh` 写错了位置**：以前放在 `dsh.engines.dsh`，而 DSH 只读**顶层** `engines.dsh` ——
+  等于一直没声明兼容范围。现在改为顶层 `^0.3.0-rc.2`（按官方要求：用当前运行版本做下界，保留预发布后缀）。
+- **`toolCallTimeoutMs` 120s → 300s**：`daily_routine`（扫农场 + 收/补种 + 浇水 + 出货 + 睡）在大农场会超过 2 分钟，
+  超时只是客户端放弃等待、游戏那边还在跑 —— 白白看起来像失败。
+
+### 变更
+- 4 个原生工具（doctor / focus / game_launch / load_save）**串行排队**：V4.1-Flash-1214 起模型会并发调用工具，
+  以前两个原生工具同时进来会互相打断（典型：load_save 在等 worldReady 时 game_launch 又去拉进程）。
+  MCP 那 43 个工具本来就安全（junimo-mcp 的 stdio 循环一次只处理一条消息）。
+- 核对 DSH **0.3.0-rc.2** 的全部破坏性变更（ctx.root / Service.metadata / settings.plugins.tab / React 19 /
+  Web 路由 token 认证）——本插件均不受影响，结论写进 `AGENTS.md`。
+- package.json 描述与四语 README 的工具数对齐 43。
+
 ## [0.4.6] - 2026-11-29
+
 
 ### 变更
 - 内置 exe 同步到 **junimo-mcp v3.4.1**：`go_to` 新增 `paceMs` —— 传 >0 就走**原生行走**

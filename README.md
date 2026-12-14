@@ -66,6 +66,8 @@ dsh plugin --profile web add link:/path/to/dsh-junimo
 dsh plugin --profile web add dsh-junimo
 ```
 
+> 需要 **DSH ≥ 0.3.0-rc.2**（已声明在同级 `engines.dsh`；更早的 DSH 请用 0.4.6 及以前的版本）。
+
 > 也可以从 GitHub 装（跟 main 分支）：`dsh plugin --profile web add github:mlkgrnt/dsh-junimo`。npm 装的好处是**版本不可变**，不会被 `pnpm install` 还原成旧提交。
 `dsh plugin add` 会初始化 profile，并将本包追加至 `dsh.profile.bundles`。重启 dsh 后生效。
 

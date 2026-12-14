@@ -56,6 +56,23 @@ ${bridge} 数据流：工具 → junimo-mcp.exe → HTTP(${apiUrl}) → JunimoBr
 完整语义（43 个工具速查表、部署步骤、踩过的坑）在 \`${referenceDir}\\game-semantics.md\`，需要时直接读。`
 }
 
+// 原生工具串行化。
+//
+// 为什么需要：V4.1-Flash-1214 起模型会**并发**发起多个工具调用。MCP 那 43 个工具是安全的
+// （junimo-mcp 的 stdio 循环一次只处理一条消息），但这 4 个原生工具跑在宿主进程里——
+// 两个同时进来会互相打断（典型：load_save 正在等 worldReady，另一边 game_launch 又去拉进程）。
+// 这个队列只约束本插件自己的 4 个工具，不影响宿主其它工具。
+let nativeQueue = Promise.resolve()
+
+function serial(fn) {
+  const run = nativeQueue.then(fn, fn)
+  nativeQueue = run.then(
+    () => {},
+    () => {},
+  )
+  return run
+}
+
 export function apply(ctx) {
   const paths = resolvePaths()
 
@@ -116,7 +133,7 @@ export function apply(ctx) {
       parameters: {},
       output: textOutput,
       async execute() {
-        return await runDoctor(paths)
+        return await serial(() => runDoctor(paths))
       },
     }),
   )
@@ -131,8 +148,10 @@ export function apply(ctx) {
       async execute() {
         const blocked = requireWindows()
         if (blocked) return blocked
-        const res = await focusGameWindow()
-        return res.ok ? `已聚焦：${res.detail}` : `聚焦失败：${res.detail}`
+        return await serial(async () => {
+          const res = await focusGameWindow()
+          return res.ok ? `已聚焦：${res.detail}` : `聚焦失败：${res.detail}`
+        })
       },
     }),
   )
@@ -152,14 +171,15 @@ export function apply(ctx) {
       async execute(args) {
         const blocked = requireWindows()
         if (blocked) return blocked
-
-        const { host, port } = splitApiUrl(paths.apiUrl)
-        if (await probePort(host, port)) {
-          return '7850 已经在监听，游戏应该已经在跑了（worldReady 用 junimo_doctor 看）。不重复启动。'
-        }
-        const seconds = typeof args?.waitSeconds === 'number' ? args.waitSeconds : 90
-        const res = await launchGame(paths, seconds * 1000)
-        return res.ok ? `启动成功：${res.detail}` : `启动失败：${res.detail}`
+        return await serial(async () => {
+          const { host, port } = splitApiUrl(paths.apiUrl)
+          if (await probePort(host, port)) {
+            return '7850 已经在监听，游戏应该已经在跑了（worldReady 用 junimo_doctor 看）。不重复启动。'
+          }
+          const seconds = typeof args?.waitSeconds === 'number' ? args.waitSeconds : 90
+          const res = await launchGame(paths, seconds * 1000)
+          return res.ok ? `启动成功：${res.detail}` : `启动失败：${res.detail}`
+        })
       },
     }),
   )
@@ -183,10 +203,12 @@ export function apply(ctx) {
       async execute(args) {
         const blocked = requireWindows()
         if (blocked) return blocked
-        const slot = typeof args?.slot === 'number' ? args.slot : 0
-        const timeout = (typeof args?.timeoutSeconds === 'number' ? args.timeoutSeconds : 40) * 1000
-        const res = await loadSave(paths, slot, timeout)
-        return res.ok ? res.detail : `进档失败：${res.detail}`
+        return await serial(async () => {
+          const slot = typeof args?.slot === 'number' ? args.slot : 0
+          const timeout = (typeof args?.timeoutSeconds === 'number' ? args.timeoutSeconds : 40) * 1000
+          const res = await loadSave(paths, slot, timeout)
+          return res.ok ? res.detail : `进档失败：${res.detail}`
+        })
       },
     }),
   )

@@ -57,6 +57,18 @@ dsh 宿主
    JunimoBridge ≥0.3.0 默认开后台操控，日常不用 `junimo_focus`；但最小化时游戏时间照走，
    长挂机仍要 `pause_time`。
 
+
+## DSH 版本兼容（2026-12 核对 0.3.0-rc.2）
+
+- 兼容范围声明在 `package.json` 的**顶层** `engines.dsh`（`"dsh": "^0.3.0-rc.2"`）。
+  ⚠️ **别写进 `dsh.engines.dsh`** —— 那是我们 0.4.6 及以前放错的地方，DSH 只读顶层，等于没声明。
+- 0.3.0 的破坏性变更与本插件的关系（已逐条核对官方 upgrade-guide）：
+  - `ctx.root` → `ctx[Context.root]`、`Service.config` → `Service.metadata`：**未使用**。
+  - `settings.plugins.tab` 被删：我们注册的是 `sidebar.right.pane.tab` / `tool.call.toolview`，都还在。
+  - 客户端跑 **React 19**：我们手写 bundle 用 `require('react')` + `createElement`/hooks，没有 `ReactDOM.render` / `findDOMNode` / `defaultProps`，天然兼容。
+  - Web 路由现在有 **token 认证**：应用内 fetch 带 cookie 正常；用 PowerShell 直接 curl `/junimo/panel` 会得到 401，属预期。
+- 模型侧（V4.1-Flash-1214 起）会**并发**发起工具调用：MCP 工具由 exe 的 stdio 循环串行；4 个原生工具在插件内用 promise 队列串行。
+
 ## 测试
 
 ```bash

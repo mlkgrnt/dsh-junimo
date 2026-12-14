@@ -26,7 +26,9 @@
         env:
           STARDEW_API_URL: !!js ctx.junimoPaths.apiUrl
         cwd: !!js ctx.junimoPaths.packageRoot
-        toolCallTimeoutMs: 120000
+        # daily_routine（扫农场+收/补种+浇水+出货+睡）在大农场会超过 2 分钟，
+        # 超时只是客户端放弃等待，游戏那边还在跑 —— 给足 5 分钟。
+        toolCallTimeoutMs: 300000
         failOnStartupError: false
 
     - id: junimo
