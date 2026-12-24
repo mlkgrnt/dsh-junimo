@@ -10,6 +10,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { apiGet, probePort, splitApiUrl } from './api.js'
+import { environmentChecks, environmentFacts } from './environment.js'
 import { packageRoot } from './paths.js'
 
 const ICON = { ok: '✓', warn: '!', fail: '✗' }
@@ -97,11 +98,14 @@ function smapiLogIssues(appData) {
 }
 
 /**
- * 跑完整诊断并返回可直接给人看的文本。
+ * 跑完整诊断，返回结构化结果（给设置页的摘要与 `junimo_doctor` 文本共用）。
+ *
  * @param {object} paths resolvePaths() 的返回值
+ * @param {{ctx?: object, network?: boolean}} [options]
+ *   `ctx` 用来读 profileContext.runtimeVersion；`network: false` 时不查 npm 最新版。
  */
-export async function runDoctor(paths) {
-  /** @type {{verdict: 'ok'|'warn'|'fail', title: string, detail: string, fix?: string}[]} */
+export async function doctorReport(paths, options = {}) {
+  /** @type {{verdict: 'ok'|'warn'|'fail', title: string, detail: string, fix?: string, section?: string}[]} */
   const checks = []
   const { host, port } = splitApiUrl(paths.apiUrl)
 
@@ -264,6 +268,11 @@ export async function runDoctor(paths) {
     })
   }
 
+  // 6. 环境：DSH 版本 / 插件版本 / engines.dsh 兼容性
+  const envFacts = environmentFacts(options.ctx)
+  const env = environmentChecks(envFacts)
+  checks.push(...env)
+
   const failed = checks.filter(c => c.verdict === 'fail').length
   const warned = checks.filter(c => c.verdict === 'warn').length
   const headline =
@@ -279,21 +288,49 @@ export async function runDoctor(paths) {
 
   // 版本提示：单独一行脚注，**不计入 headline** —— 有新版属于「可以升」，不是「链路坏了」。
   let versionNote = ''
-  try {
-    const published = await latestPublishedVersion()
-    const installed = installedVersion()
-    const newest = published['npmjs']
-    const mirrored = published['镜像']
-    if (installed && newest && compareVersion(newest, installed) > 0) {
-      const mirrorBehind = mirrored !== undefined && compareVersion(newest, mirrored) > 0
-      const mirrorHint = mirrorBehind ? '；镜像源还停在 ' + mirrored + '，走镜像装不到新版' : ''
-      const extraHint = mirrorBehind ? '（或等镜像同步后 pnpm update dsh-junimo）' : ''
-      versionNote =
-        '\n\nℹ️ npm 上有新版本 ' + newest + '（当前 ' + installed + '）' + mirrorHint +
-        '\n   更新：pnpm add dsh-junimo@' + newest + ' --registry https://registry.npmjs.org' + extraHint
+  let latestVersion
+  if (options.network !== false) {
+    try {
+      const published = await latestPublishedVersion()
+      const installed = installedVersion()
+      const newest = published['npmjs']
+      const mirrored = published['镜像']
+      latestVersion = newest
+      if (installed && newest && compareVersion(newest, installed) > 0) {
+        const mirrorBehind = mirrored !== undefined && compareVersion(newest, mirrored) > 0
+        const mirrorHint = mirrorBehind ? '；镜像源还停在 ' + mirrored + '，走镜像装不到新版' : ''
+        const extraHint = mirrorBehind ? '（或等镜像同步后 pnpm update dsh-junimo）' : ''
+        versionNote =
+          '\n\nℹ️ npm 上有新版本 ' + newest + '（当前 ' + installed + '）' + mirrorHint +
+          '\n   更新：pnpm add dsh-junimo@' + newest + ' --registry https://registry.npmjs.org' + extraHint
+      }
+    } catch {
+      // 拿不到版本就静默，别让诊断因为网络挂掉
     }
-  } catch {
-    // 拿不到版本就静默，别让诊断因为网络挂掉
   }
-  return `${headline}\n\n${body}${versionNote}`
+  return {
+    headline,
+    text: `${headline}\n\n${body}${versionNote}`,
+    checks,
+    summary: {
+      ok: checks.filter(c => c.verdict === 'ok').length,
+      warn: warned,
+      fail: failed,
+      /** 链路（不含环境）是否全通：设置页顶部用这个判色。 */
+      linkOk: failed === 0,
+    },
+    environment: envFacts,
+    latestVersion,
+    at: Date.now(),
+  }
+}
+
+/**
+ * `junimo_doctor` 工具入口：只要文本。
+ * @param {object} paths resolvePaths() 的返回值
+ * @param {{ctx?: object, network?: boolean}} [options]
+ */
+export async function runDoctor(paths, options) {
+  const report = await doctorReport(paths, options)
+  return report.text
 }

@@ -109,6 +109,25 @@ profile 的 `cordis.patch.yml` 按 `id` 覆盖插件行。patch 会整体替换 
         failOnStartupError: true
 ```
 
+### 在应用内配置（0.5.0 起）
+
+**Plugins → dsh-junimo → 设置**里有 4 个字段，保存即生效（volatile 配置，不重挂插件）：
+
+| 字段 | 说明 |
+|---|---|
+| 游戏目录 | 含 `Stardew Valley.exe` 的目录；留空 = 自动探测（同 `STARDEW_GAME_DIR`） |
+| junimo-mcp.exe | 自定义 exe 路径；留空 = 用随包内置的那份（同 `JUNIMO_MCP_BIN`） |
+| 桥地址 | 默认 `http://localhost:7850`（同 `STARDEW_API_URL`；必须 localhost） |
+| 自动启动 | 打开后 DSH 启动时自动拉起游戏（端口已在监听则跳过）；默认关 |
+
+配置页优先于环境变量：字段写错就如实报「不存在」，不会悄悄退回探测值。
+
+**Settings → 星露谷**是设置页：doctor 摘要（含「环境」一节：DSH 版本 / 插件版本 / `engines.dsh` 兼容性）
+加一键按钮 —— 启动 / 进档（最近的存档，slot 0）/ 暂停时钟（可恢复）。按钮与 `junimo_game_launch` /
+`junimo_load_save` 走同一套实现和同一条串行队列。
+
+对应宿主路由：`GET /junimo/settings`、`POST /junimo/action`、`GET /junimo/panel`（季历面板）。
+
 ## 工具
 
 ### 原生工具

@@ -66,7 +66,7 @@ dsh plugin --profile web add link:/path/to/dsh-junimo
 dsh plugin --profile web add dsh-junimo
 ```
 
-> Requires **DSH ≥ 0.3.0-rc.2** (declared as `engines.dsh`; use 0.4.6 or earlier on older DSH releases).
+> Requires **DSH 0.3.0-rc.2+ or 0.4.0-alpha.1** (declared as `engines.dsh`: `^0.3.0-rc.2 || ^0.4.0-alpha.1`; use 0.4.6 or earlier on older DSH releases).
 
 > You can also install from GitHub (tracks `main`): `dsh plugin --profile web add github:mlkgrnt/dsh-junimo`. Installing from npm gives you **immutable versions** — `pnpm install` can never roll you back to an old commit.
 `dsh plugin add` initialises the profile and appends this package to `dsh.profile.bundles`. It takes effect after restarting dsh.
@@ -108,6 +108,23 @@ A profile's `cordis.patch.yml` overrides plugin rows by `id`. A patch replaces `
         toolCallTimeoutMs: 180000
         failOnStartupError: true
 ```
+
+### Configuring in the app (0.5.0+)
+
+**Plugins → dsh-junimo → Settings** has four fields. They are volatile, so saving takes effect without reloading the plugin:
+
+| Field | Meaning |
+|---|---|
+| Game directory | Directory containing `Stardew Valley.exe`; empty = auto-detect (like `STARDEW_GAME_DIR`) |
+| junimo-mcp.exe | Custom executable path; empty = the bundled one (like `JUNIMO_MCP_BIN`) |
+| Bridge address | Default `http://localhost:7850` (like `STARDEW_API_URL`; must be localhost) |
+| Auto-launch | Start the game when DSH starts (skipped if the port is already listening); off by default |
+
+The config page beats environment variables: a wrong path is reported as missing instead of silently falling back.
+
+**Settings → Stardew** is the settings page: a doctor summary (including an Environment section: DSH version / plugin version / `engines.dsh` compatibility) and one-click **Launch / Load save (most recent, slot 0) / Pause clock (toggle)**. The buttons share the same implementation and serial queue as `junimo_game_launch` / `junimo_load_save`.
+
+Host routes: `GET /junimo/settings`, `POST /junimo/action`, `GET /junimo/panel` (season panel).
 
 ## Tools
 

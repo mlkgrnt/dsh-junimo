@@ -1,6 +1,6 @@
 {
   "name": "dsh-junimo",
-  "version": "0.4.7",
+  "version": "0.5.0",
   "description": "DeepSeek Harness 插件：为《星露谷物语》提供 43 个操控工具，并补充部署自检、游戏生命周期管理与季历面板",
   "type": "module",
   "main": "src/index.js",
@@ -44,7 +44,7 @@
   },
   "engines": {
     "node": ">=20",
-    "dsh": "^0.3.0-rc.2"
+    "dsh": "^0.3.0-rc.2 || ^0.4.0-alpha.1"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org"
@@ -58,7 +58,9 @@
       "inject": [
         "@deepseek-ai/dsh-client-ui-renderer",
         "@deepseek-ai/dsh-client-ui-tool",
-        "@deepseek-ai/dsh-client-ui-sidebar-right"
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
       ]
     }
   },
@@ -66,7 +68,11 @@
     "prepublishOnly": "node scripts/prepublish.mjs",
     "smoke": "node test/smoke.mjs",
     "client": "node test/client-bundle.mjs",
-    "panel": "node test/panel-dto.mjs"
+    "panel": "node test/panel-dto.mjs",
+    "config": "node test/config-and-env.mjs"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": ">=3.20.0 <4"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "*",

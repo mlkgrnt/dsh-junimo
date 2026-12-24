@@ -66,7 +66,7 @@ dsh plugin --profile web add link:/path/to/dsh-junimo
 dsh plugin --profile web add dsh-junimo
 ```
 
-> 需要 **DSH ≥ 0.3.0-rc.2**（已宣告在同級 `engines.dsh`；更早的 DSH 請用 0.4.6 及以前的版本）。
+> 需要 **DSH 0.3.0-rc.2+ 或 0.4.0-alpha.1**（已宣告在同級 `engines.dsh`：`^0.3.0-rc.2 || ^0.4.0-alpha.1`；更早的 DSH 請用 0.4.6 及以前的版本）。
 
 > 也可以從 GitHub 裝（跟 main 分支）：`dsh plugin --profile web add github:mlkgrnt/dsh-junimo`。npm 裝的好處是**版本不可變**，不會被 `pnpm install` 還原成舊提交。
 `dsh plugin add` 會初始化 profile，並將本包附加至 `dsh.profile.bundles`。重新啟動 dsh 後生效。
@@ -108,6 +108,23 @@ profile 的 `cordis.patch.yml` 按 `id` 覆寫外掛行。patch 會整體替換 
         toolCallTimeoutMs: 180000
         failOnStartupError: true
 ```
+
+### 在應用內設定（0.5.0 起）
+
+**Plugins → dsh-junimo → 設定**有 4 個欄位，儲存即生效（volatile 設定，不會重新掛載外掛）：
+
+| 欄位 | 說明 |
+|---|---|
+| 遊戲目錄 | 含 `Stardew Valley.exe` 的目錄；留空 = 自動探測（同 `STARDEW_GAME_DIR`） |
+| junimo-mcp.exe | 自訂執行檔路徑；留空 = 使用內建的那份（同 `JUNIMO_MCP_BIN`） |
+| 橋接位址 | 預設 `http://localhost:7850`（同 `STARDEW_API_URL`；必須 localhost） |
+| 自動啟動 | 開啟後 DSH 啟動時自動拉起遊戲（連接埠已在監聽則略過）；預設關閉 |
+
+**Settings → 星露谷**是設定頁：doctor 摘要（含「環境」一節：DSH 版本 / 外掛版本 / `engines.dsh` 相容性）
+與一鍵按鈕 —— 啟動 / 進檔（最近的存檔，slot 0）/ 暫停時鐘（可恢復）。按鈕與 `junimo_game_launch` /
+`junimo_load_save` 共用同一份實作與同一個序列佇列。
+
+宿主路由：`GET /junimo/settings`、`POST /junimo/action`、`GET /junimo/panel`（季歷面板）。
 
 ## 工具
 

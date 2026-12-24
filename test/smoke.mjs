@@ -54,8 +54,9 @@ for (const [key, value] of services) {
 
 console.log('\n=== 提示词段 ===')
 for (const segment of sections) {
-  console.log(`  ${segment.name} (order=${segment.order}, ${segment.text.length} 字符)`)
-  const firstLine = segment.text.split('\n').slice(0, 3).join(' / ')
+  const text = typeof segment.text === 'function' ? segment.text({}) : segment.text
+  console.log(`  ${segment.name} (order=${segment.order}, ${text.length} 字符)`)
+  const firstLine = text.split('\n').slice(0, 3).join(' / ')
   console.log(`  ${firstLine}`)
 }
 
@@ -74,6 +75,12 @@ console.log(`  启动命令: ${launchCmd}`)
 console.log(`  含撇号的路径: ${shellLaunchCommand("C:\\it's here\\game")}`)
 
 const problems = []
+
+// 提示词 text 改成函数：配置热更新后 apiUrl 会变，必须支持函数形式。
+const rulesSegment = sections[0]
+if (typeof rulesSegment?.text !== 'function') problems.push('junimo:rules 的 text 应为函数（配置热更新后要能读新 apiUrl）')
+const rulesSample = typeof rulesSegment?.text === 'function' ? rulesSegment.text({}) : ''
+if (!rulesSample.includes('junimo_doctor')) problems.push('提示词正文没生成（text 函数返回空？）')
 if (services.get('junimoPaths')?.exe === undefined) problems.push('junimoPaths 服务未提供')
 if (sections.length !== 1) problems.push(`提示词段数量异常: ${sections.length}`)
 if (registered.length !== 4) problems.push(`工具数量异常: ${registered.length}`)
@@ -129,6 +136,50 @@ if (panelRoute === undefined) {
   }
 }
 
+// ---- 设置页路由 ----
+console.log('\n=== 设置页路由 ===')
+const settingsRoute = routes.find(r => r.path === '/junimo/settings')
+const actionRoute = routes.find(r => r.path === '/junimo/action')
+if (settingsRoute === undefined) problems.push('设置页路由 /junimo/settings 没注册')
+if (actionRoute === undefined) problems.push('设置页动作路由 /junimo/action 没注册')
+if (settingsRoute !== undefined) {
+  const read = { statusCode: 200, headers: {}, body: '', setHeader() {}, end(v) { this.body = v ?? '' } }
+  await settingsRoute.handler({ method: 'GET' }, read)
+  let snap
+  try { snap = JSON.parse(read.body) } catch { problems.push('/junimo/settings 返回的不是 JSON') }
+  if (snap !== undefined) {
+    console.log(`  settings → ${read.statusCode} ${read.body.length}B ok=${snap.ok} checks=${snap.doctor?.checks?.length}`)
+    if (snap.ok !== true) problems.push('/junimo/settings 应当总是返回可渲染 JSON')
+    if (snap.doctor === undefined) problems.push('/junimo/settings 缺 doctor 摘要')
+    if (!Array.isArray(snap.doctor?.checks) || snap.doctor.checks.length === 0) problems.push('doctor 摘要没有检查项')
+    if (snap.doctor?.environment === undefined) problems.push('设置页缺「环境」信息')
+    if (!Array.isArray(snap.saves)) problems.push('设置页缺存档列表')
+    if (snap.game === undefined || typeof snap.game.ready !== 'boolean') problems.push('设置页缺 game 状态')
+  }
+  const write = { statusCode: 0, headers: {}, body: '', setHeader(k, v) { this.headers[k] = v }, end(v) { this.body = v ?? '' } }
+  await settingsRoute.handler({ method: 'POST' }, write)
+  if (write.statusCode !== 405) problems.push('/junimo/settings 的 POST 应 405')
+}
+if (actionRoute !== undefined) {
+  const write = { statusCode: 0, headers: {}, body: '', setHeader(k, v) { this.headers[k] = v }, end(v) { this.body = v ?? '' } }
+  await actionRoute.handler({ method: 'GET' }, write)
+  if (write.statusCode !== 405) problems.push('/junimo/action 的 GET 应 405')
+  const body = JSON.stringify({ action: 'nope' })
+  const req = {
+    method: 'POST',
+    on(event, fn) {
+      if (event === 'data') fn(Buffer.from(body))
+      if (event === 'end') fn()
+      return this
+    },
+  }
+  const res = { statusCode: 0, headers: {}, body: '', setHeader(k, v) { this.headers[k] = v }, end(v) { this.body = v ?? '' } }
+  await actionRoute.handler(req, res)
+  let out
+  try { out = JSON.parse(res.body) } catch {}
+  console.log(`  action(nope) → ${res.statusCode} ${res.body.slice(0, 80)}`)
+  if (out === undefined || out.ok !== false) problems.push('未知 action 应当返回 ok:false')
+}
 console.log('\n=== doctor 实跑 ===')
 const doctor = registered.find(t => t.name === 'junimo_doctor')
 console.log(await doctor.execute({}))

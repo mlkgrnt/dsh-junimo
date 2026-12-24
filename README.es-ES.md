@@ -66,7 +66,7 @@ dsh plugin --profile web add link:/path/to/dsh-junimo
 dsh plugin --profile web add dsh-junimo
 ```
 
-> Requiere **DSH ≥ 0.3.0-rc.2** (declarado en `engines.dsh`; en versiones anteriores de DSH usa 0.4.6 o anterior).
+> Requiere **DSH 0.3.0-rc.2+ o 0.4.0-alpha.1** (declarado en `engines.dsh`: `^0.3.0-rc.2 || ^0.4.0-alpha.1`; en versiones anteriores de DSH usa 0.4.6 o anterior).
 
 > También puedes instalarlo desde GitHub (sigue `main`): `dsh plugin --profile web add github:mlkgrnt/dsh-junimo`. Instalar desde npm te da **versiones inmutables**: `pnpm install` nunca te devuelve a un commit antiguo.
 `dsh plugin add` inicializa el profile y añade este paquete a `dsh.profile.bundles`. Surte efecto tras reiniciar dsh.
@@ -108,6 +108,21 @@ El `cordis.patch.yml` de un profile sobrescribe las filas del plugin por `id`. U
         toolCallTimeoutMs: 180000
         failOnStartupError: true
 ```
+
+### Configurar desde la aplicación (0.5.0+)
+
+**Plugins → dsh-junimo → Configuración** tiene cuatro campos. Son volátiles: guardar surte efecto sin recargar el plugin.
+
+| Campo | Significado |
+|---|---|
+| Directorio del juego | Directorio con `Stardew Valley.exe`; vacío = detección automática (como `STARDEW_GAME_DIR`) |
+| junimo-mcp.exe | Ruta del ejecutable; vacío = el incluido (como `JUNIMO_MCP_BIN`) |
+| Dirección del puente | Por defecto `http://localhost:7850` (como `STARDEW_API_URL`; debe ser localhost) |
+| Inicio automático | Arrancar el juego al iniciar DSH (se omite si el puerto ya escucha); desactivado por defecto |
+
+**Ajustes → Stardew**: resumen del doctor (incluye una sección Entorno: versión de DSH / versión del plugin / compatibilidad con `engines.dsh`) y botones de **Iniciar / Cargar partida (la más reciente, slot 0) / Pausar reloj (alternar)**.
+
+Rutas del host: `GET /junimo/settings`, `POST /junimo/action`, `GET /junimo/panel`.
 
 ## Herramientas
 

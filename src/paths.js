@@ -11,6 +11,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { normalizeApiUrl } from './config.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 /** 包根目录（src/ 的上一级）。 */
@@ -136,20 +137,44 @@ function newestReleaseExe() {
  *
  * 返回的字段见 README 的「junimoPaths 服务」一节；插件内部与 patch 的
  * `!!js` 表达式都消费同一个对象。
+ *
+ * @param {{gameDir?: string, exePath?: string, apiUrl?: string, autoLaunch?: boolean}} [config]
+ *   用户配置（`readConfig()` 的返回值）。字段为空时回落到自动探测 / 环境变量。
  */
-export function resolvePaths() {
-  const exeProbe = firstExisting([...exeCandidates(), bundledBinaryUsable ? newestReleaseExe() : undefined])
-  const gameProbe = firstExisting(guessGameDirs())
-  const gameDir = gameProbe.hit
+export function resolvePaths(config = {}) {
+  const cfgGameDir = typeof config.gameDir === 'string' ? config.gameDir.trim() : ''
+  const cfgExePath = typeof config.exePath === 'string' ? config.exePath.trim() : ''
+  const cfgApiUrl = typeof config.apiUrl === 'string' ? config.apiUrl.trim() : ''
+
+  // 用户在配置页里写了的路径优先：即使写错也照用（doctor 会说「不存在」），
+  // 而不是悄悄退回探测结果，让用户以为配置生效了。
+  const gameCandidates = cfgGameDir ? [cfgGameDir, ...guessGameDirs()] : guessGameDirs()
+  const gameProbe = firstExisting(gameCandidates)
+  const gameDir = cfgGameDir || gameProbe.hit
+
+  const exeCandidateList = cfgExePath
+    ? [cfgExePath, ...exeCandidates(), bundledBinaryUsable ? newestReleaseExe() : undefined]
+    : [...exeCandidates(), bundledBinaryUsable ? newestReleaseExe() : undefined]
+  const exeProbe = firstExisting(exeCandidateList)
   // 非 Windows 且没人指定自定义二进制时，这个字段只作展示用途（真实值见 exeExists）。
-  const exe = exeProbe.hit ?? exeProbe.list[0] ?? join(packageRoot, 'bin', 'junimo-mcp.exe')
+  const exe = cfgExePath || exeProbe.hit || exeProbe.list[0] || join(packageRoot, 'bin', 'junimo-mcp.exe')
+  const exeSource = cfgExePath
+    ? 'config'
+    : exe === process.env.JUNIMO_MCP_BIN
+      ? 'env'
+      : exe === join(packageRoot, 'bin', 'junimo-mcp.exe')
+        ? 'bundled'
+        : 'external'
+
+  // 桥地址的优先级：配置页 > STARDEW_API_URL > 默认 localhost:7850。
+  const apiUrl = normalizeApiUrl(cfgApiUrl, normalizeApiUrl(process.env.STARDEW_API_URL ?? '', DEFAULT_API_URL))
 
   return {
     exe,
-    exeExists: exeProbe.hit !== undefined,
-    exeSource: sourceOf(exe),
+    exeExists: cfgExePath ? existsSync(cfgExePath) : exeProbe.hit !== undefined,
+    exeSource,
     exeVersion: readBundledVersion(),
-    exeCandidates: exeProbe.list,
+    exeCandidates: exeCandidateList,
     platform: process.platform,
     arch: process.arch,
     /** 随包二进制在本平台是否可用；false 时 doctor 会给出专门的说明。 */
@@ -160,8 +185,13 @@ export function resolvePaths() {
     skillDir: join(packageRoot, 'skills'),
     referenceDir: join(packageRoot, 'reference'),
     gameDir,
-    gameDirCandidates: gameProbe.list,
+    /** 是否来自配置页（doctor / 设置页会显示来源）。 */
+    gameDirSource: cfgGameDir ? 'config' : gameProbe.hit ? 'auto' : 'none',
+    gameDirCandidates: gameCandidates,
     smapiPath: gameDir ? join(gameDir, 'StardewModdingAPI.exe') : undefined,
-    apiUrl: process.env.STARDEW_API_URL ?? DEFAULT_API_URL,
+    apiUrl,
+    apiUrlSource: cfgApiUrl ? 'config' : process.env.STARDEW_API_URL ? 'env' : 'default',
+    /** 用户配置里要不要自动拉起游戏（默认 false，永远不强制）。 */
+    autoLaunch: config.autoLaunch === true,
   }
 }

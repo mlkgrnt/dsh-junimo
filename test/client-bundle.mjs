@@ -40,6 +40,8 @@ const reactStub = {
     return { type, props: merged }
   },
   useState(initial) { return [initial, () => {}] },
+  useEffect() {},
+  useRef(value) { return { current: value } },
 }
 
 /** 把组件树摊平成文本，用来断言卡片里真的出现了这些内容。 */
@@ -177,7 +179,22 @@ const injectedServices = []
 const tabTypes = []
 const opened = []
 
-/** 假 ctx：只实现 bundle 真正碰到的五个成员，其余故意不给（越界立刻炸）。 */
+/** 假 configForms：只记下 get 的 entryId 并给出一个最小 form 对象。 */
+const formCalls = []
+const configForms = {
+  get(entryId) {
+    formCalls.push(entryId)
+    return {
+      getSnapshot: () => ({ status: 'ready', value: {}, base: {}, user: {}, revision: 0, writable: true }),
+      subscribe: () => () => {},
+      set: async () => true,
+      unset: async () => true,
+      mutate: async () => true,
+    }
+  },
+}
+
+/** 假 ctx：只实现 bundle 真正碰到的成员，其余故意不给（越界立刻炸）。 */
 const ctx = {
   slots: {
     inject(_name, factory) {
@@ -190,11 +207,13 @@ const ctx = {
   },
   inject(services, callback) {
     injectedServices.push(services)
-    callback(ctx)
+    const provided = services.every(name => ctx[name] !== undefined || name === 'configForms')
+    if (provided) callback(ctx)
   },
   effect(factory) {
     return factory()
   },
+  configForms,
   sidebarRightTabs: {
     register(definition) {
       tabTypes.push(definition)
@@ -218,7 +237,52 @@ for (const { spec, component } of toolviews) {
 
 /* ---------- 2b. 右栏季历页的注册面 ---------- */
 
-assert.deepEqual(injectedServices, [['sidebarRightTabs', 'sidebarRight']], '右栏服务必须按需注入，不能进顶层 inject')
+assert.ok(
+  injectedServices.some(group => group.length === 2 && group[0] === 'sidebarRightTabs' && group[1] === 'sidebarRight'),
+  '右栏服务必须按需注入，不能进顶层 inject',
+)
+assert.ok(
+  injectedServices.some(group => group.length === 1 && group[0] === 'configForms'),
+  'configForms 必须按需注入（旧 profile 可能没有它）',
+)
+
+/* ---------- 2b2. 设置页与插件配置页的注册面 ---------- */
+
+const sectionEntry = registered.find(entry => entry.spec.name === 'settings.section')
+assert.ok(sectionEntry !== undefined, '要注册 settings.section 设置页')
+assert.equal(sectionEntry.spec.id, 'junimo', 'settings namespace = cordis entry id（junimo）')
+assert.equal(typeof sectionEntry.component, 'function')
+assert.equal(typeof sectionEntry.spec.label, 'function')
+assert.equal(sectionEntry.spec.label(), '星露谷')
+assert.equal(typeof sectionEntry.spec.order, 'number')
+
+const sectionIcon = registered.find(entry => entry.spec.name === 'settings.section.icon')
+assert.ok(sectionIcon !== undefined, '要给设置页配导航图标')
+assert.equal(sectionIcon.spec.id, 'junimo', 'icon id 必须与 settings.section 的 id 相同')
+
+const bundleConfig = registered.find(entry => entry.spec.name === 'plugins.bundle.config')
+assert.ok(bundleConfig !== undefined, '要注册 plugins.bundle.config 插件配置页')
+assert.equal(bundleConfig.spec.key, 'dsh-junimo', 'bundle.config 的 key 必须是包名')
+assert.equal(typeof bundleConfig.component, 'function')
+assert.equal(typeof bundleConfig.spec.inject, 'function')
+assert.equal(formCalls[0], 'junimo', 'configForms.get 的 entryId 必须是 junimo（不是包名）')
+const bundleProps = bundleConfig.spec.inject()
+assert.ok(bundleProps.form !== undefined && typeof bundleProps.form.getSnapshot === 'function', '配置页要通过 form 注入拿 configForm')
+
+// 设置页渲染：传一帧假数据应能出 doctor 摘要与三个按钮。
+const fakeSettings = {
+  ok: true,
+  doctor: {
+    headline: 'junimo 诊断：全部就绪', summary: { ok: 3, warn: 0, fail: 0 }, checks: [{ verdict: 'ok', title: '端口 7850', detail: '有进程在监听' }],
+    environment: { dshVersion: '0.4.0-alpha.1', pluginVersion: '0.5.0', enginesDsh: '^0.3.0-rc.2 || ^0.4.0-alpha.1', compatible: true },
+  },
+  game: { mod: false, ready: false, frozen: false },
+  saves: [{ slot: 0, name: '大肥鱼', dir: '大肥鱼_451719926', mtime: 1 }],
+  paths: { apiUrl: 'http://localhost:7850', gameDir: 'D:/Stardew' },
+}
+const settingsTree = sectionEntry.component({})
+// 这里不跑 hooks（假 react 不调度），只确认组件是函数定义、不抛语法错。
+assert.equal(typeof settingsTree, 'object')
 assert.equal(tabTypes.length, 1, '只注册一个标签类型')
 
 const tabType = tabTypes[0]

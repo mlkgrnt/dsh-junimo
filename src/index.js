@@ -2,27 +2,32 @@
  * dsh-junimo 插件入口。
  *
  * 它本身不实现任何游戏逻辑——43 个工具全部来自 junimo-mcp.exe，由
- * `@deepseek-ai/dsh-mcp-client` 桥接成 `mcp__junimo__*`。本插件负责三件
+ * `@deepseek-ai/dsh-mcp-client` 桥接成 `mcp__junimo__*`。本插件负责几件
  * mcp-client 管不到的事：
  *
  *   1. 提供 `junimoPaths` 服务，让 patch 里的 `!!js` 能拿到 exe / skill 的绝对路径
  *   2. 往系统提示词注入「星露谷操作纪律」，防止模型重踩时序与存档的坑
  *   3. 注册 4 个原生工具：doctor、聚焦、启动、进档（mod 在游戏内，够不到这些）
+ *   4. 提供设置页 / 配置页的数据面：doctor 摘要与启动 / 进档 / 暂停时钟按钮
  *
  * @module dsh-junimo
  */
 
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { probePort, splitApiUrl } from './api.js'
+import { actionLaunch, actionLoadSave, serial } from './actions.js'
+import { Config, readConfig } from './config.js'
 import { runDoctor } from './doctor.js'
-import { focusGameWindow, launchGame, loadSave, requireWindows } from './game.js'
-import { readPanelState } from './panel.js'
+import { focusGameWindow, requireWindows } from './game.js'
 import { resolvePaths } from './paths.js'
+import { registerJunimoRoutes } from './routes.js'
 
 export const name = 'junimo'
 
 /** 提示词纪律要落进 systemPrompt，工具要落进 tools。 */
 export const inject = ['tools', 'systemPrompt']
+
+/** 插件配置 schema（4 个 volatile 字段）。DSH 的配置表单靠这个导出发现本插件可配置。 */
+export { Config }
 
 /** 文本工具结果的统一渲染。 */
 const textOutput = {
@@ -56,84 +61,102 @@ ${bridge} 数据流：工具 → junimo-mcp.exe → HTTP(${apiUrl}) → JunimoBr
 完整语义（43 个工具速查表、部署步骤、踩过的坑）在 \`${referenceDir}\\game-semantics.md\`，需要时直接读。`
 }
 
-// 原生工具串行化。
-//
-// 为什么需要：V4.1-Flash-1214 起模型会**并发**发起多个工具调用。MCP 那 43 个工具是安全的
-// （junimo-mcp 的 stdio 循环一次只处理一条消息），但这 4 个原生工具跑在宿主进程里——
-// 两个同时进来会互相打断（典型：load_save 正在等 worldReady，另一边 game_launch 又去拉进程）。
-// 这个队列只约束本插件自己的 4 个工具，不影响宿主其它工具。
-let nativeQueue = Promise.resolve()
-
-function serial(fn) {
-  const run = nativeQueue.then(fn, fn)
-  nativeQueue = run.then(
-    () => {},
-    () => {},
-  )
-  return run
+/**
+ * 配置热更新后，让依赖 `junimoPaths` 的条目重新求值 `!!js` 表达式。
+ *
+ * 只改 `ctx.junimoPaths` 的值不会自动重新插值：`!!js ctx.junimoPaths.exe`
+ * 的求值结果在 fiber 配置里缓存着。需要让那些 fiber 用「当前服务值」重新
+ * resolveConfig —— `fiber.restart()` 正是做这件事（reload 时会再走 loader 的
+ * internal/config 插值钩子）。
+ */
+async function restartJunimoDependents(ctx) {
+  const loader = typeof ctx.get === 'function' ? ctx.get('loader') : undefined
+  if (loader === undefined || typeof loader.entries !== 'function') return
+  const own = ctx.fiber
+  for (const entry of loader.entries()) {
+    const fiber = entry.fiber
+    if (fiber === undefined || fiber === null || fiber === own) continue
+    if (!(fiber.inject && 'junimoPaths' in fiber.inject)) continue
+    try {
+      await fiber.restart()
+    } catch (error) {
+      ctx.logger?.warn?.('junimo: 重新加载依赖配置的条目失败：', error)
+    }
+  }
 }
 
-export function apply(ctx) {
-  const paths = resolvePaths()
+export function apply(ctx, config) {
+  const cfg = readConfig(config)
+  // 就地更新：路由闭包、提示词的 text 函数都读同一个对象。
+  const paths = resolvePaths(cfg)
 
   // patch 里的 mcp-client 行与 skill provider 行都 inject 了这个服务，
   // 所以 exe / skill 目录只在这里算一次。
   ctx.provide('junimoPaths', paths)
 
-  // 季历面板的数据入口。**不放进顶层 inject**：headless / tui profile 没有
-  // webServer，那样整个插件（含 43 个工具的提示词）都会激活不了。按需注入时
-  // 缺服务只是这一条不起作用。
+  // 设置页动作后的即时状态：暂停/恢复 / 启动。只在本进程里记住（重启后 null）。
+  const state = { timeFrozen: null }
+
+  // 季历面板、设置页快照、设置页动作。**不放进顶层 inject**：headless / tui
+  // profile 没有 webServer，那样整个插件（含 43 个工具的提示词）都会激活不了。
+  // 按需注入时缺服务只是这一条不起作用。
   ctx.inject(['webServer'], scoped => {
     scoped.effect(
-      () =>
-        scoped.webServer.register({
-          kind: 'exact',
-          path: '/junimo/panel',
-          async handler(req, res) {
-            if (req.method !== 'GET' && req.method !== 'HEAD') {
-              res.statusCode = 405
-              res.setHeader('allow', 'GET, HEAD')
-              res.end()
-              return
-            }
-            let body
-            try {
-              body = JSON.stringify(await readPanelState(paths))
-            } catch (error) {
-              // 面板是只读观测面，任何异常都要让浏览器拿到可渲染的 JSON，
-              // 而不是一个握手失败的空响应。
-              body = JSON.stringify({
-                ok: false,
-                mod: false,
-                ready: false,
-                error: error instanceof Error ? error.message : String(error),
-              })
-            }
-            res.statusCode = 200
-            res.setHeader('content-type', 'application/json; charset=utf-8')
-            res.setHeader('cache-control', 'no-store')
-            res.end(body)
-          },
-        }),
-      'junimo: panel route',
+      () => registerJunimoRoutes(scoped.webServer, paths, ctx, state),
+      'junimo: panel + settings routes',
     )
   })
 
   ctx.systemPrompt.section({
     name: 'junimo:rules',
     order: 9000,
-    text: rulesText(paths.exeExists, paths.apiUrl, paths.referenceDir),
+    // 函数形式：配置热更新后 apiUrl / exe 状态会跟着变。
+    text: () => rulesText(paths.exeExists, paths.apiUrl, paths.referenceDir),
   })
+
+  // 配置热更新（volatile 字段）：重建 paths → 通知依赖者重新插值。
+  if (typeof ctx.on === 'function') {
+    ctx.on('loader/volatile-update', () => {
+      const before = JSON.stringify([paths.exe, paths.apiUrl, paths.gameDir, paths.skillDir])
+      const next = resolvePaths(readConfig(config))
+      Object.assign(paths, next)
+      const changed = before !== JSON.stringify([paths.exe, paths.apiUrl, paths.gameDir, paths.skillDir])
+      try {
+        if (typeof ctx.set === 'function') ctx.set('junimoPaths', paths)
+      } catch (error) {
+        ctx.logger?.warn?.('junimo: 更新 junimoPaths 失败：', error)
+      }
+      // 只改了 autoLaunch 这类与路径无关的字段时，不必打乱依赖者。
+      if (changed) void Promise.resolve().then(() => restartJunimoDependents(ctx))
+    })
+  }
+
+  // 「自动启动」：DSH 起来后（插件激活时）如果开着这个开关、端口又没人听，
+  // 就拉起游戏。默认 false，用户显式打开才做。
+  if (cfg.autoLaunch) {
+    const schedule = () => {
+      const timer = setTimeout(() => {
+        void actionLaunch(paths).then((res) => {
+          if (!res.ok) ctx.logger?.warn?.('junimo: 自动启动失败：' + res.message)
+        })
+      }, 2500)
+      // Node 的 timer 不该拖住宿主退出。
+      if (typeof timer.unref === 'function') timer.unref()
+      return () => clearTimeout(timer)
+    }
+    if (typeof ctx.effect === 'function') ctx.effect(schedule, 'junimo: auto launch')
+    else schedule()
+  }
 
   ctx.tools.register(
     defineTool({
       name: 'junimo_doctor',
       description:
-        '诊断星露谷链路：exe 是否存在、7850 端口是否在听、mod 是否响应、是否已进档、游戏目录/SMAPI/mod 文件是否就位、SMAPI 日志有无报错。只读，不修任何东西。开始操作游戏前先跑这个。',
+        '诊断星露谷链路：exe 是否存在、7850 端口是否在听、mod 是否响应、是否已进档、游戏目录/SMAPI/mod 文件是否就位、SMAPI 日志有无报错，以及环境（DSH 版本 / 插件版本 / engines.dsh 兼容性）。只读，不修任何东西。开始操作游戏前先跑这个。',
       parameters: {},
       output: textOutput,
       async execute() {
-        return await serial(() => runDoctor(paths))
+        return await serial(() => runDoctor(paths, { ctx }))
       },
     }),
   )
@@ -169,17 +192,8 @@ export function apply(ctx) {
       },
       output: textOutput,
       async execute(args) {
-        const blocked = requireWindows()
-        if (blocked) return blocked
-        return await serial(async () => {
-          const { host, port } = splitApiUrl(paths.apiUrl)
-          if (await probePort(host, port)) {
-            return '7850 已经在监听，游戏应该已经在跑了（worldReady 用 junimo_doctor 看）。不重复启动。'
-          }
-          const seconds = typeof args?.waitSeconds === 'number' ? args.waitSeconds : 90
-          const res = await launchGame(paths, seconds * 1000)
-          return res.ok ? `启动成功：${res.detail}` : `启动失败：${res.detail}`
-        })
+        const res = await actionLaunch(paths, args?.waitSeconds)
+        return res.message
       },
     }),
   )
@@ -201,14 +215,8 @@ export function apply(ctx) {
       },
       output: textOutput,
       async execute(args) {
-        const blocked = requireWindows()
-        if (blocked) return blocked
-        return await serial(async () => {
-          const slot = typeof args?.slot === 'number' ? args.slot : 0
-          const timeout = (typeof args?.timeoutSeconds === 'number' ? args.timeoutSeconds : 40) * 1000
-          const res = await loadSave(paths, slot, timeout)
-          return res.ok ? res.detail : `进档失败：${res.detail}`
-        })
+        const res = await actionLoadSave(paths, args?.slot, args?.timeoutSeconds)
+        return res.message
       },
     }),
   )

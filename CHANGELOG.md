@@ -2,6 +2,38 @@
 
 体例参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)；版本号跟 `package.json` 走。
 
+## [0.5.0] - 2026-12-25
+
+适配 DSH **0.4.0-alpha.1**，并加上配置页、设置页与 doctor 的「环境」一节。
+
+### 新增
+- **插件配置页**（`plugins.bundle.config`）：Plugins → dsh-junimo → 设置里有 4 个字段 ——
+  **游戏目录** / **junimo-mcp.exe 路径** / **桥地址** / **是否自动启动**。字段都是 volatile：保存后
+  **不重挂插件**就能生效，`junimoPaths` 就地更新，并重启依赖它的 `junimo-mcp` / `junimo-skills` 条目
+  重新求值 `!!js` 表达式。留空 = 回退环境变量 / 自动探测。
+- **设置页**（`settings.section`，入口名「星露谷」）：doctor 摘要（headline + 每条检查 + 环境）+ 一键
+  **启动 / 进档 / 暂停时钟（恢复）**，以及当前桥地址 / 游戏目录 / exe 的只读展示。按钮与原生工具
+  共用同一套 `src/actions.js` 实现（同一条串行队列）。
+- **`junimo_doctor` 的「环境」一节**：DSH 版本（优先 `ctx.profileContext.runtimeVersion`）、
+  dsh-junimo 版本、`engines.dsh` 兼容性（自带 semver 区间判断，不引第三方库）、Node 与平台。
+- 宿主路由：`GET /junimo/settings`（设置页快照）、`POST /junimo/action`（launch / load_save /
+  pause / resume）。旧的 `/junimo/panel` 保留。
+- 新依赖 `@deepseek-ai/schemastery`（Config schema 用），版本 `>=3.20.0 <4`。
+
+### 变更
+- **`engines.dsh` 改为 `^0.3.0-rc.2 || ^0.4.0-alpha.1`** —— 旧的 `^0.3.0-rc.2` 在 DSH 0.4.0-alpha.1 上
+  被判 `incompatible-version`，插件会被整体跳过（43 个 MCP 工具 + 4 个原生工具全没了）。
+- `junimo:rules` 提示词段改用**函数形式**（`text: () => ...`）：配置热更新改了桥地址，
+  提示词里的 URL 也跟着变。
+- `resolvePaths(config)` 接受配置覆盖：配置页 > 环境变量 > 自动探测。`paths` 多了
+  `apiUrlSource` / `gameDirSource` / `autoLaunch` 字段。
+- `dsh.client.inject` 补 `dsh-client-ui-settings` 与 `dsh-client-ui-plugin-manager`（新 slot 属于它们）。
+
+### 修复
+- 0.4.0-alpha.1 上插件不被加载（见上）。核对过 0.4 的破坏性变更表，其余（agentCarrier→scopeTarget、
+  auxiliary-model、cordis associate keys 的 `:`、`ctx.on` 不接受 boolean prepend、JobRegistry.detach 等）
+  本插件均未使用，不受影响。
+
 ## [0.4.7] - 2026-12-14
 
 ### 修复

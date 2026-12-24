@@ -58,9 +58,35 @@ dsh 宿主
    长挂机仍要 `pause_time`。
 
 
+## DSH 版本兼容（2026-12-25 核对 0.4.0-alpha.1）
+
+- 兼容范围（顶层 `engines.dsh`）：**`^0.3.0-rc.2 || ^0.4.0-alpha.1`**。
+  0.4.0-alpha.1 上旧的 `^0.3.0-rc.2` 会被判 `incompatible-version`、整个 bundle 被跳过 —— 0.5.0 已修。
+- 0.4.0-alpha.1 的破坏性变更表（官方 upgrade-guide）逐条核对：agentCarrier→scopeTarget、auxiliary-model、
+  cordis associate keys 用 `:`（属性访问不变）、`ctx.on` 不接受 boolean prepend、JobRegistry.detach、
+  newFilePreview —— **本插件都未使用**。React 仍是 19。
+- 新用到的 0.4 契约（0.3.0-rc.1 也有，已双版本实测）：
+  - `Config` 导出用 `@deepseek-ai/schemastery` 的 `Schema.object({...})`，字段 `.volatile()`。
+    **volatile 字段才会出现在配置表单里**；改值走 `loader/volatile-update` 事件，不重挂插件。
+    `config.field.get()` 读当前值。
+  - `plugins.bundle.config`（key = **包名** `dsh-junimo`）→ 插件页的配置区；
+    `settings.section`（`id` = **cordis 条目 id** `junimo`，`order`/`label`）+ `settings.section.icon` → 设置页。
+    **两者 id 不是同一个**：configForms 的 namespace = 条目 id（junimo），bundle.config 的 key = 包名。
+  - `ctx.configForms.get('junimo')` → `getSnapshot()` / `subscribe()` / `set(field, value)` / `unset(field)`，
+    返回 Promise<boolean>；服务用 `ctx.inject(['configForms'], ...)` 按需取（0.3 也提供）。
+  - `ctx.profileContext.runtimeVersion` → 运行中的 DSH 版本（0.3 的 profileContext 没有这个字段；
+    回退：DSH_INSTALL_DIR 的 package.json，再回退 process.argv[1] 往上找）。
+  - 改 volatile 配置后，`junimoPaths`（`ctx.provide` 的服务对象）就地 `Object.assign` 更新，
+    再对 `fiber.inject` 含 `junimoPaths` 的条目调 `fiber.restart()` —— 否则 `!!js ctx.junimoPaths.exe`
+    的求值结果还缓存着旧值。只改 autoLaunch 这类无关字段不重启依赖者。
+- `dsh.client.inject` 补了 `dsh-client-ui-settings` / `dsh-client-ui-plugin-manager`（新 slot 的归属包）。
+- 0.4 的 `dsh --dump-config-schema` 会把 volatile 标成 `x-cordis.volatile: true`（可用于核对字段是否被识别）。
+- 本机 0.3.0-rc.1 的 dev CLI 与 0.4.0-alpha.1 的 desktop 并存：**0.4 alpha 装进 `%TEMP%\dsh04`
+  配合独立 `DSH_HOME` 起 web 来验证**（别把 npm-global CLI 升到 alpha，TUI 会挂）。
+
 ## DSH 版本兼容（2026-12 核对 0.3.0-rc.2）
 
-- 兼容范围声明在 `package.json` 的**顶层** `engines.dsh`（`"dsh": "^0.3.0-rc.2"`）。
+- 当时兼容范围 `"dsh": "^0.3.0-rc.2"`（0.5.0 起改成上面那条）。
   ⚠️ **别写进 `dsh.engines.dsh`** —— 那是我们 0.4.6 及以前放错的地方，DSH 只读顶层，等于没声明。
 - 0.3.0 的破坏性变更与本插件的关系（已逐条核对官方 upgrade-guide）：
   - `ctx.root` → `ctx[Context.root]`、`Service.config` → `Service.metadata`：**未使用**。
@@ -75,6 +101,8 @@ dsh 宿主
 node test/smoke.mjs          # 离线冒烟：junimoPaths、提示词、4 工具注册、启动命令转义、面板路由、doctor
 node test/client-bundle.mjs  # 客户端 bundle 结构与组件渲染断言
 node test/panel-dto.mjs      # 面板 DTO：畸形输入都退化成「没连上」
+node test/config-and-env.mjs # Config schema / 版本比较 / 环境事实 / listSaves
+node test/volatile-update.mjs # volatile 配置热更新：junimoPaths 就地更新 + 依赖者 restart
 node test/render-panel.mjs out.html dark   # 静态预览（light | dark | offline）
 node test/verify-load-save.mjs            # 真机：启动游戏 + 读档
 node test/verify-load-save.mjs --existing # 游戏已开，仅验证读档

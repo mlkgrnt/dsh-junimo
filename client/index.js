@@ -1736,6 +1736,294 @@ window.__ModuleLoader__.load({
       )
     }
 
+
+    /* ================================================================== *
+     * 七、设置页（settings.section）与插件配置页（plugins.bundle.config）
+     *
+     * 两块都靠宿主路由取数：浏览器打不通 localhost:7850。
+     *   GET  /junimo/settings  → doctor 摘要 + 存档列表 + 游戏状态
+     *   POST /junimo/action     → launch / load_save / pause / resume
+     * 配置字段走 ctx.configForms（namespace = 插件条目 id 'junimo'）。
+     * ================================================================== */
+
+    /** 设置页的名称空间 id：= cordis.patch.yml 里 `- id: junimo` 的 id。 */
+    const SETTINGS_NS = 'junimo'
+    /** 插件配置页 slot 的 key：= 包名。 */
+    const BUNDLE_KEY = 'dsh-junimo'
+
+    /** 小按钮。tone: 'accent' | 'plain' | 'danger'。 */
+    function ActionButton(props) {
+      const tone = props.tone === undefined ? 'accent' : props.tone
+      const color = tone === 'accent' ? C.accent : tone === 'danger' ? C.err : C.dim
+      return h(
+        'button',
+        {
+          type: 'button',
+          onClick: props.onClick,
+          disabled: props.disabled === true,
+          title: props.title,
+          style: {
+            border: `1px solid ${props.disabled === true ? C.borderSoft : color}`,
+            borderRadius: C.radiusSm,
+            background: 'transparent',
+            color: props.disabled === true ? C.faint : color,
+            font: 'inherit',
+            fontSize: C.xs,
+            padding: '3px 9px',
+            cursor: props.disabled === true ? 'default' : 'pointer',
+            opacity: props.disabled === true ? 0.6 : 1,
+            whiteSpace: 'nowrap',
+          },
+        },
+        props.children,
+      )
+    }
+
+    async function fetchSettings(signal) {
+      const res = await fetch('junimo/settings', { signal, cache: 'no-store', headers: { accept: 'application/json' } })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return await res.json()
+    }
+
+    async function postAction(action, payload) {
+      const res = await fetch('junimo/action', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ action, ...(payload ?? {}) }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return await res.json()
+    }
+
+    /** 「环境」卡：DSH 版本 / 插件版本 / engines.dsh 兼容性。 */
+    function EnvironmentBlock(props) {
+      const env = props.environment ?? {}
+      const tone = env.compatible === false ? C.warn : C.ok
+      return h(
+        Block,
+        { art: 'cal', title: '环境' },
+        h(Field, { label: 'DSH' }, h('span', { style: { color: C.text, fontSize: C.xs, fontFamily: C.mono } }, env.dshVersion ?? '未知')),
+        h(Field, { label: '插件' }, h('span', { style: { color: C.text, fontSize: C.xs, fontFamily: C.mono } }, env.pluginVersion ?? '未知')),
+        h(Field, { label: '兼容性' },
+          h('span', { style: { color: tone, fontSize: C.xs } },
+            env.compatible === undefined
+              ? `无法判断（engines.dsh = ${env.enginesDsh ?? '未声明'}）`
+              : env.compatible
+                ? `engines.dsh ${env.enginesDsh} ✓`
+                : `需要 ${env.enginesDsh}，当前 ${env.dshVersion}`)),
+      )
+    }
+
+    /** doctor 摘要：headline + 每项一行 verdict。 */
+    function DoctorSummary(props) {
+      const doctor = props.doctor
+      if (doctor === undefined || doctor === null) return h('div', { style: { color: C.faint, fontSize: C.xs } }, '正在诊断…')
+      const linkOk = doctor.summary !== undefined && doctor.summary.fail === 0
+      const checks = Array.isArray(doctor.checks) ? doctor.checks : []
+      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
+          h(Chip, { tone: linkOk ? C.ok : C.err }, linkOk ? '链路通' : `${doctor.summary?.fail ?? 0} 项失败`),
+          h('span', { style: { color: C.dim, fontSize: C.xs } }, doctor.headline ?? '')),
+        checks.map((c, i) => h('div', { key: `${i}`, style: { display: 'flex', gap: '6px', alignItems: 'baseline' } },
+          h('span', { style: { color: c.verdict === 'ok' ? C.ok : c.verdict === 'warn' ? C.warn : C.err, fontSize: C.xs, width: '12px', flex: '0 0 auto' } },
+            c.verdict === 'ok' ? '✓' : c.verdict === 'warn' ? '!' : '✗'),
+          h('span', { style: { color: C.text, fontSize: C.xs } }, c.title),
+          h('span', { style: { color: C.faint, fontSize: C.xs, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, c.detail))),
+      )
+    }
+
+    /** 设置页主体：doctor 摘要 + 一键操作。 */
+    function JunimoSettingsSection(props) {
+      const [snap, setSnap] = useState(undefined)
+      const [busy, setBusy] = useState('')
+      const [notice, setNotice] = useState(null)
+
+      useEffect(() => {
+        let alive = true
+        const controller = new AbortController()
+        const tick = async () => {
+          try {
+            const next = await fetchSettings(controller.signal)
+            if (alive) setSnap(next)
+          } catch (error) {
+            if (alive) setSnap({ ok: false, error: error instanceof Error ? error.message : String(error) })
+          }
+        }
+        void tick()
+        const timer = setInterval(tick, 15000)
+        return () => { alive = false; controller.abort(); clearInterval(timer) }
+      }, [])
+
+      const act = async (action, payload) => {
+        setBusy(action)
+        setNotice(null)
+        try {
+          const res = await postAction(action, payload)
+          setNotice({ ok: res.ok === true, text: res.message ?? (res.ok ? '完成' : '失败') })
+          try { setSnap(await fetchSettings()) } catch {}
+        } catch (error) {
+          setNotice({ ok: false, text: error instanceof Error ? error.message : String(error) })
+        } finally {
+          setBusy('')
+        }
+      }
+
+      const game = snap?.game ?? { mod: false, ready: false }
+      const saves = Array.isArray(snap?.saves) ? snap.saves : []
+      const slot0 = saves[0]
+      const frozen = game.frozen === true
+
+      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px', fontFamily: C.sans, color: C.text, maxWidth: '760px' } },
+        h(Block, { art: 'junimo', title: '星露谷物语 · 诊断摘要',
+          extra: h(ActionButton, { tone: 'plain', onClick: () => { setNotice(null); void fetchSettings().then(setSnap).catch(() => {}) }, disabled: busy !== '' }, '刷新') },
+          snap === undefined
+            ? h('div', { style: { color: C.faint, fontSize: C.xs } }, '正在读取…')
+            : snap.ok === false
+              ? h('div', { style: { color: C.err, fontSize: C.xs } }, `读取失败：${snap.error ?? '未知错误'}`)
+              : h(DoctorSummary, { doctor: snap.doctor })),
+        h(Block, { art: 'sun', title: '一键操作',
+          extra: h(Chip, { tone: game.ready ? C.ok : game.mod ? C.warn : C.faint }, game.ready ? '已进档' : game.mod ? '未进档' : '未连接') },
+          h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } },
+            h(ActionButton, { onClick: () => act('launch'), disabled: busy !== '' }, busy === 'launch' ? '启动中…' : '启动'),
+            h(ActionButton, { onClick: () => act('load_save', { slot: 0 }), disabled: busy !== '' }, busy === 'load_save' ? '进档中…' : '进档'),
+            h(ActionButton, { tone: 'plain', onClick: () => act(frozen ? 'resume' : 'pause'), disabled: busy !== '' }, busy === 'pause' || busy === 'resume' ? '……' : frozen ? '恢复时钟' : '暂停时钟'),
+          ),
+          slot0 === undefined
+            ? h('div', { style: { color: C.faint, fontSize: C.xs } }, '没找到存档目录（%APPDATA%\\StardewValley\\Saves）')
+            : h('div', { style: { color: C.dim, fontSize: C.xs } }, `进档用最近的存档（slot 0）：${slot0.name} · ${slot0.dir}`),
+          notice === null
+            ? null
+            : h('div', { style: { color: notice.ok ? C.ok : C.err, fontSize: C.xs, whiteSpace: 'pre-wrap' } }, notice.text)),
+        snap !== undefined && snap.ok !== false
+          ? h(EnvironmentBlock, { environment: snap.doctor?.environment })
+          : null,
+        snap !== undefined && snap.ok !== false
+          ? h(Block, { art: 'pin', title: '当前路径' },
+              h(Field, { label: '桥' }, h('span', { style: { fontFamily: C.mono, fontSize: C.xs } }, snap.paths?.apiUrl ?? '')),
+              h(Field, { label: '游戏' }, h('span', { style: { fontFamily: C.mono, fontSize: C.xs, wordBreak: 'break-all' } }, snap.paths?.gameDir ?? '（未探测到）')),
+              h(Field, { label: 'exe' }, h('span', { style: { fontFamily: C.mono, fontSize: C.xs, wordBreak: 'break-all' } }, snap.paths?.exe ?? '')),
+              h('div', { style: { color: C.faint, fontSize: C.xs } }, '要改这些：插件 → dsh-junimo → 设置。'))
+          : null,
+      )
+    }
+
+    /** 设置页导航图标（16px 左右）。用 Pixel 会对不齐，转成普通 SVG。 */
+    function JunimoSettingsIcon(props) {
+      const size = typeof props.size === 'number' ? props.size : 16
+      const art = ART.junimo
+      const rows = art.grid.length
+      const cols = art.grid[0].length
+      return h('svg', { width: size, height: size, viewBox: `0 0 ${cols} ${rows}`, shapeRendering: 'crispEdges', 'aria-hidden': 'true' },
+        ...art.grid.flatMap((line, y) => [...line].map((ch, x) => ch === '.' ? null :
+          h('rect', { key: `${x},${y}`, x, y, width: 1, height: 1, fill: art.palette[ch] }))))
+    }
+
+    /** 配置字段元数据：顺序 = schema 顺序。 */
+    const CONFIG_FIELDS = [
+      { key: 'gameDir', label: '游戏目录', hint: '含 Stardew Valley.exe 的目录；留空 = 自动探测' },
+      { key: 'exePath', label: 'junimo-mcp.exe', hint: '留空 = 用随包内置的那份' },
+      { key: 'apiUrl', label: '桥地址', hint: '默认 http://localhost:7850（不能用 127.0.0.1）' },
+      { key: 'autoLaunch', label: '自动启动', hint: 'DSH 启动时自动拉起游戏（端口已在监听则跳过）' },
+    ]
+
+    /** 插件配置页：4 个字段 + 保存 / 重置。 */
+    function JunimoConfigSection(props) {
+      const [snap, setSnap] = useState(undefined)
+      const [draft, setDraft] = useState(null)
+      const [busy, setBusy] = useState(false)
+      const [notice, setNotice] = useState(null)
+
+      useEffect(() => {
+        const form = props.form
+        if (form === undefined || form === null) return
+        const sync = () => {
+          const s = form.getSnapshot()
+          setSnap(s)
+          setDraft((prev) => {
+            if (prev !== null) return prev
+            const v = s.value ?? {}
+            return {
+              gameDir: v.gameDir ?? '', exePath: v.exePath ?? '', apiUrl: v.apiUrl ?? '',
+              autoLaunch: v.autoLaunch === true,
+            }
+          })
+        }
+        sync()
+        return form.subscribe(sync)
+      }, [props.form])
+
+      const form = props.form
+      if (form === undefined || form === null) {
+        return h('div', { style: { color: C.faint, fontSize: C.xs, padding: '8px 0' } }, '配置表单不可用（这个 profile 没有 configForms 服务）。')
+      }
+      if (snap === undefined || snap.status === 'loading') {
+        return h('div', { style: { color: C.faint, fontSize: C.xs, padding: '8px 0' } }, '正在读取配置…')
+      }
+      if (snap.status === 'unavailable') {
+        return h('div', { style: { color: C.faint, fontSize: C.xs, padding: '8px 0' } }, '这个 profile 没有暴露 junimo 的配置命名空间。')
+      }
+
+      const value = draft ?? snap.value ?? {}
+      const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(snap.value ?? {})
+      const set = (key, v) => setDraft({ ...value, [key]: v })
+
+      const save = async () => {
+        setBusy(true)
+        setNotice(null)
+        try {
+          const ok = await form.set('gameDir', value.gameDir ?? '')
+          const oks = await Promise.all([
+            form.set('exePath', value.exePath ?? ''),
+            form.set('apiUrl', value.apiUrl ?? ''),
+            form.set('autoLaunch', value.autoLaunch === true),
+          ])
+          const good = ok === true && oks.every(Boolean)
+          setNotice({ ok: good, text: good ? '已保存；新的路径已生效（配置热更新，不重启插件）。' : '保存被 Host 拒绝（看日志）。' })
+          setDraft(null)
+        } catch (error) {
+          setNotice({ ok: false, text: error instanceof Error ? error.message : String(error) })
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const reset = async () => {
+        setBusy(true)
+        setNotice(null)
+        try {
+          await Promise.all(CONFIG_FIELDS.map(f => form.unset(f.key)))
+          setDraft(null)
+          setNotice({ ok: true, text: '已恢复默认（留空 = 自动探测）。' })
+        } catch (error) {
+          setNotice({ ok: false, text: error instanceof Error ? error.message : String(error) })
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const inputStyle = {
+        width: '100%', boxSizing: 'border-box', font: 'inherit', fontSize: C.xs,
+        color: C.text, background: 'transparent', border: `1px solid ${C.border}`,
+        borderRadius: C.radiusSm, padding: '4px 6px',
+      }
+
+      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', fontFamily: C.sans, color: C.text } },
+        ...CONFIG_FIELDS.map((f) => h('label', { key: f.key, style: { display: 'flex', flexDirection: 'column', gap: '2px' } },
+          h('span', { style: { color: C.text, fontSize: C.xs, fontWeight: 600 } }, f.label),
+          f.key === 'autoLaunch'
+            ? h('input', { type: 'checkbox', checked: value.autoLaunch === true, onChange: (e) => set('autoLaunch', e.target.checked === true) })
+            : h('input', { type: 'text', value: value[f.key] ?? '', onChange: (e) => set(f.key, e.target.value), style: inputStyle }),
+          h('span', { style: { color: C.faint, fontSize: C.xs } }, f.hint),
+        )),
+        h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
+          h(ActionButton, { onClick: save, disabled: busy || !dirty }, busy ? '保存中…' : '保存'),
+          h(ActionButton, { tone: 'plain', onClick: reset, disabled: busy }, '恢复默认'),
+          dirty ? h('span', { style: { color: C.warn, fontSize: C.xs } }, '有未保存的修改') : null),
+        notice === null ? null : h('div', { style: { color: notice.ok ? C.ok : C.err, fontSize: C.xs } }, notice.text),
+        snap.writable === false ? h('div', { style: { color: C.warn, fontSize: C.xs } }, '当前 profile 是只读的，改不了。') : null,
+      )
+    }
+
     /* ================================================================== *
      * 六、注册
      * ================================================================== */
@@ -1792,6 +2080,31 @@ window.__ModuleLoader__.load({
             console.error('[junimo] open calendar failed:', error)
           }
         }
+      })
+
+      // 设置页（settings.section）：doctor 摘要 + 一键操作。
+      ctx.slots.inject('settings.section', () => ctx.slots.register({
+        name: 'settings.section',
+        id: SETTINGS_NS,
+        order: 25,
+        label: () => '星露谷',
+      }, JunimoSettingsSection))
+
+      ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+        name: 'settings.section.icon',
+        id: SETTINGS_NS,
+        label: () => '星露谷',
+      }, JunimoSettingsIcon))
+
+      // 插件配置页（plugins.bundle.config）：要 configForms 服务才能读写配置。
+      // 没有该服务（旧 profile / 只装 dsh-base）时这一条跳过，其余照常工作。
+      ctx.inject(['configForms'], scoped => {
+        const form = scoped.configForms.get(SETTINGS_NS)
+        scoped.slots.inject('plugins.bundle.config', () => scoped.slots.register({
+          name: 'plugins.bundle.config',
+          key: BUNDLE_KEY,
+          inject: () => ({ form }),
+        }, JunimoConfigSection))
       })
     }
 
