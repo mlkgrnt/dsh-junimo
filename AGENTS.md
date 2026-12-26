@@ -157,6 +157,14 @@ npm publish                            # 3. 发布（prepublishOnly 会守门）
 - ⚠️ **国内机器装新版的两个坑**：①`pnpm-lock.yaml` 会钉住已装版本 —— `pnpm install` 和应用内「卸载重装」都不会在 semver 范围内升级，
   得 `pnpm update dsh-junimo` 才会重新解析；②镜像源（npmmirror）同步新版本有延迟（实测 0.4.3 发布十几分钟后镜像仍是 0.4.2），
   这时要直连 `pnpm add dsh-junimo@<版本> --registry https://registry.npmjs.org`。`junimo_doctor` 末尾的版本脚注会指明是哪种情况。
+- ⚠️ **发布后立刻催一次 npmmirror 同步**（0.5.0 踩到）：desktop profile 把 dsh-junimo 钉成了精确 `0.5.0`，而镜像一天后仍是 0.4.7 ——
+  pnpm 每次 `add` 别的插件都会**重新解析整棵依赖树**，撞上不存在的版本就整个失败，
+  表现成「装其他插件时报 No matching version found for dsh-junimo@0.5.0」。不是我们的插件影响了别人，是镜像滞后。
+  ```bash
+  curl -X PUT https://registry.npmmirror.com/-/package/dsh-junimo/syncs   # → 201 {ok:true,state:"waiting"}
+  ```
+  十几秒后 `npm view dsh-junimo@<新版> version --registry https://registry.npmmirror.com` 能读到就说明好了（不行就等一会再查）。
+  在此之前，装插件可加 `--registry https://registry.npmjs.org`（插件管理器 install_bundle 也有 registry 参数）。
 - 包页面：https://www.npmjs.com/package/dsh-junimo
 - 发布后记得把四语 README 的安装说明改成 `dsh plugin add dsh-junimo`（github 那条留作兜底）。
 
