@@ -2,6 +2,21 @@
 
 体例参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)；版本号跟 `package.json` 走。
 
+## [0.5.1] - 2026-12-28
+
+### 修复
+- **`junimo-mcp.exe` 运行期间不再占用 `node_modules\dsh-junimo`**：此前 mcp-client 直接以
+  `node_modules\dsh-junimo\bin\junimo-mcp.exe` 为 stdio 子进程常驻，且 `cwd` 指向包目录 —— Windows 上
+  运行中的 exe 删不掉、cwd 也会锁住目录改名。pnpm 在装/卸/更新**任何**插件时只要重装到 dsh-junimo
+  （`importPackage` 删旧 `bin`），就会 `ERR_PNPM_EPERM ... dsh-junimo_tmp_xxx\bin`，整次安装失败。
+  现在 `resolvePaths()` 把随包 exe 复制到 `%LOCALAPPDATA%\dsh-junimo\runtime\<版本>-<sha12>\` 再启动
+  （按版本+哈希命名；一天前的旧目录自动清理，被旧进程占用的跳过），`cordis.patch.yml` 的 `cwd` 改用
+  `junimoPaths.mcpCwd`（运行目录，位于包外）。复制失败时回落原路径，功能不受影响。
+- `junimoPaths` 新增 `bundledExe` / `exeRelocated` / `exeRuntimeDir` / `exeRuntimeError` / `mcpCwd`；
+  `exe` 在随包场景下指向运行副本。`junimo_doctor` 的 exe 来源会标注「运行副本，不占用插件目录」。
+- 新增测试 `test/runtime-exe.mjs`（`npm run runtime-exe`）：复制/复用/损坏重拷/旧目录清理，以及 Windows 上
+  `exe` 与 `mcpCwd` 都在 `packageRoot` 之外。
+
 ## [0.5.0] - 2026-12-25
 
 适配 DSH **0.4.0-alpha.1**，并加上配置页、设置页与 doctor 的「环境」一节。

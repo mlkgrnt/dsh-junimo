@@ -41,6 +41,8 @@ DeepSeek Harness 外掛，為《星露谷物語》提供 43 個操控工具，�
 | 參考文件 | 本外掛 | `reference/game-semantics.md`，含工具速查表與已知邊界 |
 | 季歷面板 | 本外掛 | 右側邊欄唯讀面板：宿主路由 `GET /junimo/panel` + 預先建置的 `client/index.js` |
 
+> **exe 從包外執行副本啟動（0.5.1 起）**：隨包 exe 會先複製到 `%LOCALAPPDATA%\dsh-junimo\runtime\<版本>-<sha12>\`，`dsh-mcp-client` 的 `cwd` 也指向該目錄。執行中的 `junimo-mcp.exe` 不會再鎖住 `node_modules\dsh-junimo` —— 安裝、更新、卸載其他外掛時 pnpm 可以正常重裝本外掛（之前會 `ERR_PNPM_EPERM`）。
+
 ## 前置要求
 
 | 項 | 要求 |

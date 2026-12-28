@@ -41,6 +41,8 @@ DeepSeek Harness 插件，为《星露谷物语》提供 43 个操控工具，�
 | 参考文档 | 本插件 | `reference/game-semantics.md`，含工具速查表与已知边界 |
 | 季历面板 | 本插件 | 右侧边栏只读面板：宿主路由 `GET /junimo/panel` + 预构建的 `client/index.js` |
 
+> **exe 从包外运行副本启动（0.5.1 起）**：随包 exe 会先复制到 `%LOCALAPPDATA%\dsh-junimo\runtime\<版本>-<sha12>\`，`dsh-mcp-client` 的 `cwd` 也指向该目录。运行中的 `junimo-mcp.exe` 不会再锁住 `node_modules\dsh-junimo` —— 安装、更新、卸载其他插件时 pnpm 可以正常重装本插件（之前会 `ERR_PNPM_EPERM`）。
+
 ## 前置要求
 
 | 项 | 要求 |

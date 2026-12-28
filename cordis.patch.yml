@@ -25,7 +25,10 @@
         args: []
         env:
           STARDEW_API_URL: !!js ctx.junimoPaths.apiUrl
-        cwd: !!js ctx.junimoPaths.packageRoot
+        # cwd 必须在包外：子进程把 cwd 落在 packageRoot 时，Windows 会锁住
+        # node_modules\dsh-junimo 目录导致 pnpm 改名/重装整包 EBUSY（exe 本身
+        # 也已由 src/paths.js 复制到包外运行副本，见 materializeBundledExe）。
+        cwd: !!js ctx.junimoPaths.mcpCwd
         # daily_routine（扫农场+收/补种+浇水+出货+睡）在大农场会超过 2 分钟，
         # 超时只是客户端放弃等待，游戏那边还在跑 —— 给足 5 分钟。
         toolCallTimeoutMs: 300000

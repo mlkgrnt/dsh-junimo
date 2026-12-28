@@ -41,6 +41,8 @@ modelo ──mcp__junimo__*──▶ dsh-mcp-client ──stdio──▶ junimo-
 | Documentación de referencia | Este plugin | `reference/game-semantics.md`, con tabla rápida de herramientas y límites conocidos |
 | Panel del calendario | Este plugin | Panel de solo lectura en la barra derecha: ruta del host `GET /junimo/panel` + `client/index.js` ya compilado |
 
+> **El ejecutable se ejecuta desde una copia fuera del paquete (desde 0.5.1)**: el ejecutable incluido se copia a `%LOCALAPPDATA%\dsh-junimo\runtime\<versión>-<sha12>\` y `dsh-mcp-client` usa ese directorio como `cwd`. Un `junimo-mcp.exe` en ejecución ya no bloquea `node_modules\dsh-junimo`, así que pnpm puede reinstalar este plugin al instalar, actualizar o quitar otros plugins (antes: `ERR_PNPM_EPERM`).
+
 ## Requisitos
 
 | Elemento | Requisito |

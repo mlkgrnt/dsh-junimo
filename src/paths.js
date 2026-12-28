@@ -8,8 +8,10 @@
  * @module dsh-junimo/paths
  */
 
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeApiUrl } from './config.js'
 
@@ -29,6 +31,90 @@ export const DEFAULT_API_URL = 'http://localhost:7850'
  * 非 Windows 产物。用户若自己 `dune build` 过，可用 JUNIMO_MCP_BIN 指过去。
  */
 export const bundledBinaryUsable = process.platform === 'win32'
+
+/** 随包 exe 在包内的原始位置（在 node_modules 里，pnpm 随时可能替换整个目录）。 */
+const bundledExePath = join(packageRoot, 'bin', 'junimo-mcp.exe')
+
+/** 运行副本的根目录：必须在包目录之外，pnpm 才不会碰到它。 */
+export function runtimeRoot() {
+  return process.env.LOCALAPPDATA
+    ? join(process.env.LOCALAPPDATA, 'dsh-junimo', 'runtime')
+    : join(homedir(), '.dsh-junimo', 'runtime')
+}
+
+function sha256File(path) {
+  return createHash('sha256').update(readFileSync(path)).digest('hex')
+}
+
+/**
+ * 把随包 exe 复制到「包外」的运行目录，返回可直接 spawn 的路径。
+ *
+ * 为什么必须复制（0.5.1 修，实测踩过）：Windows 上正在运行的 exe 不能被删除/替换。
+ * mcp-client 以 stdio 长驻子进程运行 junimo-mcp.exe；若它直接指向
+ * `node_modules\\dsh-junimo\\bin\\junimo-mcp.exe`，pnpm 在装/卸/更新任何插件时
+ * 重装 dsh-junimo（改名旧目录再删，importPackage）就会 EPERM，卡死整次安装。
+ * 另外 mcp-client 的 cwd 若落在包目录，包目录本身也无法改名（EBUSY）—— 所以
+ * patch 里的 cwd 用 `mcpCwd`（指向运行目录），别改回 packageRoot。
+ *
+ * 目录按「版本 + sha256 前 12 位」命名：新版内核用新目录，旧进程还锁着旧目录
+ * 也不影响升级；一天以前的旧目录顺手清理（正被占用的删不掉，忽略即可）。
+ *
+ * @param {string} source 随包 exe 的路径
+ * @param {{runtimeRoot?: string, version?: string}} [options]
+ * @returns {{exe: string, dir: string, key: string, source: string, version: string, sha256: string, copied: boolean, reused: boolean}}
+ */
+export function materializeBundledExe(source, options = {}) {
+  if (!existsSync(source)) throw new Error(`bundled exe not found: ${source}`)
+  const root = options.runtimeRoot || runtimeRoot()
+  let version = options.version
+  if (!version) {
+    try { version = readFileSync(join(dirname(source), 'BUNDLED_VERSION'), 'utf8').trim() || 'unknown' } catch { version = 'unknown' }
+  }
+  const sha = sha256File(source)
+  // BUNDLED_VERSION 写作 `v3.4.1`：目录名统一成 v<版本>-<sha12>，别出现 vv。
+  const safeVersion = version.replace(/^v/i, '').replace(/[^0-9A-Za-z._-]/g, '_') || 'unknown'
+  const key = `v${safeVersion}-${sha.slice(0, 12)}`
+  const dir = join(root, key)
+  const dest = join(dir, basename(source))
+  const srcSize = statSync(source).size
+  mkdirSync(dir, { recursive: true })
+
+  let reused = false
+  try { reused = existsSync(dest) && statSync(dest).size === srcSize } catch { reused = false }
+  let copied = false
+  if (!reused) {
+    const tmp = `${dest}.copy-${process.pid}-${Date.now()}`
+    try {
+      copyFileSync(source, tmp)
+      // 复制后核对哈希：半截/写坏的副本不能当可用 exe。
+      const got = sha256File(tmp)
+      if (got !== sha) throw new Error(`runtime copy hash mismatch: expected ${sha}, got ${got}`)
+      try {
+        renameSync(tmp, dest)
+        copied = true
+      } catch (error) {
+        // dest 已存在又被旧进程占着时 rename 可能失败；同尺寸的旧副本就是同一份内容，直接用。
+        if (existsSync(dest) && statSync(dest).size === srcSize) { reused = true } else throw error
+      }
+    } finally {
+      try { if (existsSync(tmp)) unlinkSync(tmp) } catch { /* ignore */ }
+    }
+  }
+
+  // 清理一天以前的旧版本运行目录（尽力而为：还锁着的旧进程会让 rm 失败，跳过）。
+  try {
+    const now = Date.now()
+    for (const ent of readdirSync(root, { withFileTypes: true })) {
+      if (!ent.isDirectory() || ent.name === key) continue
+      const stale = join(root, ent.name)
+      try {
+        if (now - statSync(stale).mtimeMs > 24 * 3600 * 1000) rmSync(stale, { recursive: true, force: true })
+      } catch { /* in use by an old process: clean next time */ }
+    }
+  } catch { /* cleanup is best effort */ }
+
+  return { exe: dest, dir, key, source, version, sha256: sha, copied, reused }
+}
 
 /**
  * 本平台对应的 Junimo-MCP **发布产物**名；没有对应产物时返回 undefined。
@@ -157,23 +243,42 @@ export function resolvePaths(config = {}) {
     : [...exeCandidates(), bundledBinaryUsable ? newestReleaseExe() : undefined]
   const exeProbe = firstExisting(exeCandidateList)
   // 非 Windows 且没人指定自定义二进制时，这个字段只作展示用途（真实值见 exeExists）。
-  const exe = cfgExePath || exeProbe.hit || exeProbe.list[0] || join(packageRoot, 'bin', 'junimo-mcp.exe')
+  const exe = cfgExePath || exeProbe.hit || exeProbe.list[0] || bundledExePath
   const exeSource = cfgExePath
     ? 'config'
     : exe === process.env.JUNIMO_MCP_BIN
       ? 'env'
-      : exe === join(packageRoot, 'bin', 'junimo-mcp.exe')
+      : exe === bundledExePath
         ? 'bundled'
         : 'external'
+
+  // 随包 exe 复制到包外运行（不锁 node_modules）。复制失败就回落到原路径：至少功能可用。
+  let runtime
+  let runtimeError
+  if (bundledBinaryUsable && existsSync(exe) && (exeSource === 'bundled' || resolve(exe) === resolve(bundledExePath))) {
+    try { runtime = materializeBundledExe(exe) } catch (error) { runtimeError = error?.message ?? String(error) }
+  }
+  const launchExe = runtime ? runtime.exe : exe
+  const exeExists = runtime ? existsSync(launchExe) : (cfgExePath ? existsSync(cfgExePath) : exeProbe.hit !== undefined)
 
   // 桥地址的优先级：配置页 > STARDEW_API_URL > 默认 localhost:7850。
   const apiUrl = normalizeApiUrl(cfgApiUrl, normalizeApiUrl(process.env.STARDEW_API_URL ?? '', DEFAULT_API_URL))
 
   return {
-    exe,
-    exeExists: cfgExePath ? existsSync(cfgExePath) : exeProbe.hit !== undefined,
+    exe: launchExe,
+    exeExists,
     exeSource,
     exeVersion: readBundledVersion(),
+    /** 包内原始 exe 的路径（`exe` 是实际 spawn 的路径：随包时它是包外的运行副本）。 */
+    bundledExe: bundledExePath,
+    /** true = 随包 exe 已复制到包外运行目录，不再占用 node_modules。 */
+    exeRelocated: runtime !== undefined,
+    /** 运行副本所在目录（未复制时为 undefined）。 */
+    exeRuntimeDir: runtime?.dir,
+    /** 复制失败的原因（成功或不需要复制时为 undefined）。 */
+    exeRuntimeError: runtimeError,
+    /** mcp-client 子进程的 cwd：包外目录。别改回 packageRoot —— Windows 上会锁住包目录改名/删除。 */
+    mcpCwd: runtime ? runtime.dir : homedir(),
     exeCandidates: exeCandidateList,
     platform: process.platform,
     arch: process.arch,

@@ -10,7 +10,7 @@
 
 ```
 dsh 宿主
- ├─ junimo-mcp     @deepseek-ai/dsh-mcp-client → 内置 bin/junimo-mcp.exe（stdio）
+ ├─ junimo-mcp     @deepseek-ai/dsh-mcp-client → 随包 exe 的包外运行副本（stdio，见「exe 运行副本」）
  │                  ⇒ 43 个 mcp__junimo__* 工具
  ├─ junimo        本插件：junimoPaths 服务、提示词纪律、4 个原生工具、季历面板
  └─ junimo-skills 独立的 skill provider，只暴露本包 skills/ 目录
@@ -58,8 +58,25 @@ dsh 宿主
    长挂机仍要 `pause_time`。
 
 
-## DSH 版本兼容（2026-12-25 核对 0.4.0-alpha.1）
+## exe 运行副本（Windows 锁文件，0.5.1 修）
 
+- **不要**让 mcp-client 直接跑 `node_modules\dsh-junimo\bin\junimo-mcp.exe`，也**不要**把
+  `cordis.patch.yml` 的 `cwd` 改回 `ctx.junimoPaths.packageRoot`。
+  Windows 上运行中的 exe 不能被删除，cwd 也会锁住目录改名；pnpm 装/卸/更新**任何**插件时若重装到
+  dsh-junimo（`importPackage` 会删旧 `bin`），就报 `ERR_PNPM_EPERM ... dsh-junimo_tmp_xxx\bin`，整次安装失败。
+  0.5.0 及以前 desktop 实测踩到（2026-12-28，3 次日志 + 隔离实验）。
+- 现在 `resolvePaths()` 用 `materializeBundledExe()` 把随包 exe 复制到
+  `%LOCALAPPDATA%\dsh-junimo\runtime\<版本>-<sha12>\`（按内容 sha256 前 12 位 + `BUNDLED_VERSION` 命名），
+  `paths.exe` 指向该副本；`paths.mcpCwd` 指向该目录（包外）。副本损坏（尺寸不符）会重拷；复制失败回落原路径
+  并在 `paths.exeRuntimeError` 留原因；一天前的旧版本目录自动清理（被旧进程占用的删不掉就跳过）。
+- 自己调 `paths.exe`（doctor / 测试）看到的应是运行副本；`paths.bundledExe` 才是包内原始路径。
+- 回归测试：`node test/runtime-exe.mjs`；真机可验证 `junimo-mcp.exe` 进程的 ExecutablePath 在
+  `%LOCALAPPDATA%\dsh-junimo\runtime\...` 下，且 junimo-mcp 运行时装/卸 dsh-junimo 不再 EPERM。
+
+## DSH 版本兼容（2026-12-28 核对 0.4.0-rc.1）
+
+- 0.4.0-rc.1（desktop 2026-12-28 升级后）：`^0.3.0-rc.2 || ^0.4.0-alpha.1` 的 semver 判定为兼容（测试已加断言），
+  0.5.1 在 rc.1 上验证可用。
 - 兼容范围（顶层 `engines.dsh`）：**`^0.3.0-rc.2 || ^0.4.0-alpha.1`**。
   0.4.0-alpha.1 上旧的 `^0.3.0-rc.2` 会被判 `incompatible-version`、整个 bundle 被跳过 —— 0.5.0 已修。
 - 0.4.0-alpha.1 的破坏性变更表（官方 upgrade-guide）逐条核对：agentCarrier→scopeTarget、auxiliary-model、
@@ -103,6 +120,7 @@ node test/client-bundle.mjs  # 客户端 bundle 结构与组件渲染断言
 node test/panel-dto.mjs      # 面板 DTO：畸形输入都退化成「没连上」
 node test/config-and-env.mjs # Config schema / 版本比较 / 环境事实 / listSaves
 node test/volatile-update.mjs # volatile 配置热更新：junimoPaths 就地更新 + 依赖者 restart
+node test/runtime-exe.mjs    # 运行副本：复制/复用/清理 + exe/mcpCwd 在包外（0.5.1 修 EPERM 锁 bin）
 node test/render-panel.mjs out.html dark   # 静态预览（light | dark | offline）
 node test/verify-load-save.mjs            # 真机：启动游戏 + 读档
 node test/verify-load-save.mjs --existing # 游戏已开，仅验证读档

@@ -135,7 +135,7 @@ export async function doctorReport(paths, options = {}) {
   } else if (paths.exeExists) {
     const origin =
       paths.exeSource === 'bundled'
-        ? `随包内置${paths.exeVersion ? ` ${paths.exeVersion}` : ''}`
+        ? `随包内置${paths.exeVersion ? ` ${paths.exeVersion}` : ''}${paths.exeRelocated ? '（运行副本，不占用插件目录）' : ''}`
         : paths.exeSource === 'env'
           ? '来自环境变量 JUNIMO_MCP_BIN'
           : '本机其它副本'

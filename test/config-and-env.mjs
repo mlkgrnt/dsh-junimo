@@ -68,6 +68,7 @@ assert.equal(parseVersion('nope'), undefined)
 const range = '^0.3.0-rc.2 || ^0.4.0-alpha.1'
 assert.equal(satisfiesVersion('0.3.0-rc.2', range), true)
 assert.equal(satisfiesVersion('0.4.0-alpha.1', range), true)
+assert.equal(satisfiesVersion('0.4.0-rc.1', range), true, '0.4.0-rc.1 也要在兼容范围内（desktop 已升级到 rc）')
 assert.equal(satisfiesVersion('0.4.1', range), true)
 assert.equal(satisfiesVersion('0.5.0', range), false)
 assert.equal(satisfiesVersion('0.3.0-rc.1', range), false)

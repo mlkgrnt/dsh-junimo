@@ -41,6 +41,8 @@ model ──mcp__junimo__*──▶ dsh-mcp-client ──stdio──▶ junimo-m
 | Reference docs | This plugin | `reference/game-semantics.md`, with a tool cheat sheet and known boundaries |
 | Season calendar panel | This plugin | Read-only right-sidebar panel: host route `GET /junimo/panel` + prebuilt `client/index.js` |
 
+> **The exe runs from a copy outside the package (since 0.5.1)**: the bundled exe is copied to `%LOCALAPPDATA%\dsh-junimo\runtime\<version>-<sha12>\` and `dsh-mcp-client` uses that directory as its `cwd`. A running `junimo-mcp.exe` no longer locks `node_modules\dsh-junimo`, so pnpm can reinstall this plugin while installing, updating, or removing other plugins (previously `ERR_PNPM_EPERM`).
+
 ## Requirements
 
 | Item | Requirement |
